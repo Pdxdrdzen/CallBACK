@@ -7,10 +7,6 @@ import com.callback.backend.infrastructure.persistence.entity.ContactEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * Punkty za rolę nadawcy (READAI §7.2): NONE 0, LOW 10, MEDIUM 25, HIGH 50, CRITICAL 80,
- * numer spoza kontaktów 0. Wartości z {@link PriorityScoringProperties}.
- */
 @Component
 @RequiredArgsConstructor
 public class ContactRoleStrategy implements PriorityEvaluationStrategy {
