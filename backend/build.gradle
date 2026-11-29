@@ -40,6 +40,7 @@ dependencies {
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
 	implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.44'
+	implementation 'com.google.firebase:firebase-admin:9.4.1'
 
 	runtimeOnly 'org.postgresql:postgresql'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.3'
