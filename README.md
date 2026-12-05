@@ -103,6 +103,11 @@ plantuml uml/database_erd.puml
 
 ### 1.5. Uruchomienie Aplikacji Backendowej
 
+Aplikacja wymaga sekretu JWT w zmiennej środowiskowej `JWT_SECRET`, co najmniej 32 bajty. Bez niego nie wystartuje: domyślnego sekretu celowo nie ma. Przykład wygenerowania losowego sekretu w PowerShell:
+```powershell
+$env:JWT_SECRET = [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
+```
+
 Przed uruchomieniem upewnij się, że kontenery Docker pracują:
 ```bash
 # Weryfikacja kontenerów

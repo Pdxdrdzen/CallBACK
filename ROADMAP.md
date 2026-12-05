@@ -2,8 +2,8 @@
 
 Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
 
-**Stan na:** 2026-11-30
-**Gałąź robocza:** `callBACK-rabbtmq-config`
+**Stan na:** 2026-12-05
+**Zasada pracy:** jedno zadanie = jeden branch od `main` (np. `callBACK-p0-4-sekret-jwt`), potem commit, push i PR.
 
 Priorytety:
 - **P0** – blokuje sens systemu albo jest luką bezpieczeństwa; robić najpierw.
@@ -22,6 +22,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Środowisko | Docker Compose: PostgreSQL 15 i RabbitMQ z panelem, własna sieć, healthchecki, limity pamięci, wolumeny | `docker-compose.yml` |
 | Baza | Flyway z migracją V1 (7 tabel, indeksy, klucze obce), Hibernate w trybie `validate` | `backend/src/main/resources/db/migration/V1__init_schema.sql` |
 | Hasła | BCrypt z siłą 12 | `config/SecurityConfig.java` |
+| Sekret JWT (P0-4) | tylko ze zmiennej `JWT_SECRET`, bez wartości domyślnej; brak albo mniej niż 32 bajty UTF-8 = aplikacja nie startuje; klucz liczony raz; 7 testów jednostkowych | `infrastructure/security/JwtService.java`, `JwtServiceTest` |
 | Bezpieczeństwo HTTP | bezstanowe sesje, CSRF wyłączone dla REST, publiczne tylko `/api/v1/auth/**` | `config/SecurityConfig.java` |
 | Potok przetwarzania | Chain of Responsibility: kroki sortowane po `getOrder()` (sanityzacja → kontakt → słowa → punktacja → zapis) | `application/pipeline/` |
 | Punktacja | Strategy: lista strategii sumowana w `PriorityEvaluator`, progi 80/50/25 zgodne z READAI | `application/strategy/` |
@@ -43,7 +44,6 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | P0-1 | Dokończyć test na telefonie (większość zrobiona 2026-11-30, wyniki w `SPIKE.md`): SMS przy zamkniętej aplikacji **z włączonym Autostartem**, SMS wieloczęściowy, numer zastrzeżony, połączenie wychodzące; po P0-2 – czy odczyt `CallLog` podaje numer i typ (MISSED / REJECTED) | brakuje odpowiedzi, czy SMS-y docierają do zamkniętej aplikacji | mobile |
 | P0-2 | Uprościć prototyp według wyników testu: usunąć RCB (`CellBroadcastProbeReceiver`, `RECEIVE_EMERGENCY_BROADCAST`, klasyfikacja „cellbroadcast”) i odczyt powiadomień (D); **zostawić C** (jedyne źródło działające bez Autostartu); po przejściu B do IDLE odczytać ostatni wpis `CallLog` (numer, typ MISSED / REJECTED / INCOMING / OUTGOING, czas trwania) – to daje też połączenia wychodzące | B nie podaje numeru na MIUI, D zmienia treść SMS-ów, RCB poza zakresem | mobile |
 | P0-3 | Odbiorca zdarzenia brany z tokena, nie z JSON-a | dziś każdy zalogowany może wstrzyknąć wiadomość innemu użytkownikowi | backend |
-| P0-4 | Usunąć domyślny sekret JWT (brak zmiennej = aplikacja nie startuje), `getBytes(UTF_8)` | sekret z repozytorium pozwala podrobić token | backend |
 | P0-5 | Normalizacja numerów do E.164 (libphonenumber) przy zapisie i wyszukiwaniu, ograniczenie `UNIQUE (user_id, phone_number)` (migracja V2) | bez tego kontakty się nie dopasowują i rola nie działa | backend |
 | P0-6 | Model zdarzenia: `eventId`, `type` (SMS / MISSED_CALL / ANSWERED_CALL / OUTGOING_CALL), treść opcjonalna dla połączeń, `occurredAt`; deduplikacja po `eventId` | połączenia nie mają treści, a dziś `rawContent` jest wymagane | backend |
 | P0-7 | Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
@@ -108,7 +108,7 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 |---|---|---|
 | 0. Porządek w repo | decyzja w sprawie `mobile/`: to osobne repozytorium git w środku projektu, a prototyp modułu natywnego nie jest w nim zacommitowany; commit reorganizacji dokumentów | faza 4 zacommitowana jako `b1abe30` |
 | 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
-| 2. Krytyczne bezpieczeństwo | P0-3, P0-4, P1-7 | małe zmiany, duży zysk |
+| 2. Krytyczne bezpieczeństwo | P0-3, ~~P0-4~~ (zrobione), P1-7 | małe zmiany, duży zysk |
 | 3. Model danych v2 | P0-5, P0-6 (migracja V2: E.164, UNIQUE, typ zdarzenia, role, poziomy słów, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
 | 4. Silnik klasyfikacji | P0-7, P0-8, P1-1 | testy S1–S8 od razu, to materiał do rozdziału z weryfikacją |
 | 5. Przypomnienia | P1-2, P1-14 | serce tematu |
@@ -136,6 +136,7 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-05 | P0-4 zrobione (branch `callBACK-p0-4-sekret-jwt`): sekret JWT tylko z `JWT_SECRET`, walidacja długości przy starcie, `UTF_8`, wąski `catch` w `isTokenValid`, `JwtServiceTest` (7 testów). Instrukcja w README §1.5. Nowa zasada: jedno zadanie = jeden branch + PR. |
 | 2026-11-30 | Test prototypu na Redmi Note 7 (Android 10, MIUI), wyniki w `SPIKE.md`. SMS: źródło A działa na wierzchu i w tle; przy zamkniętej aplikacji bez Autostartu SMS przepada. Połączenia: B daje stan bez numeru, C daje numer i działa nawet przy zabitym procesie. Zmieniono P0-1 i P0-2; dodano P1-14 (SMS-y operatora) i P1-15 (ekran kontroli ustawień). Do pakietu `mobile` doszły `typescript` i `@types/react` (wymagane przez Metro). |
 | 2026-11-30 | Decyzje: polskie znaki w słowach kluczowych są ignorowane (READAI §7.3, P0-8); rola NONE tymczasowo = 0 pkt, słowa kluczowe działają (READAI §7.2, do powrotu w §13.1, P0-7). |
 | 2026-11-30 | Decyzja: lokalny alarm bez internetu dla kontaktów CRITICAL (READAI §8.6). Zadanie przeniesione z P2-11 do P1-13. |
