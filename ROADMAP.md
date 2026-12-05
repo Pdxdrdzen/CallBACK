@@ -46,7 +46,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | P0-3 | Odbiorca zdarzenia brany z tokena, nie z JSON-a | dziś każdy zalogowany może wstrzyknąć wiadomość innemu użytkownikowi | backend |
 | P0-5 | Normalizacja numerów do E.164 (libphonenumber) przy zapisie i wyszukiwaniu, ograniczenie `UNIQUE (user_id, phone_number)` (migracja V2) | bez tego kontakty się nie dopasowują i rola nie działa | backend |
 | P0-6 | Model zdarzenia: `eventId`, `type` (SMS / MISSED_CALL / ANSWERED_CALL / OUTGOING_CALL), treść opcjonalna dla połączeń, `occurredAt`; deduplikacja po `eventId` | połączenia nie mają treści, a dziś `rawContent` jest wymagane | backend |
-| P0-7 | Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
+| P0-7 | (Role i ich punkty – przeniesione do F1, sekcja 3.1.) Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
 | P0-8 | Dopasowanie słów: całe słowa, `Locale("pl")`, interpunkcja, odmiana / dopasowanie po początku słowa, ignorowanie polskich znaków („pomoz” = „pomóż”, „ł” zamieniane osobno) | „pilne” pasuje do „niepilne”, a „pomoc” nie pasuje do „pomóż” | backend |
 
 ### P1 – rdzeń tematu
@@ -61,9 +61,9 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | P1-6 | Reguły powiadomień: dźwięk, wibracja, omijanie DND per poziom (`notification_rules`) – API i domyślne wartości | temat: „różnicowanie sposobu powiadamiania” | backend |
 | P1-7 | Globalna obsługa wyjątków (400 / 404 / 409 zamiast 500) | czytelne błędy dla aplikacji mobilnej | backend |
 | P1-8 | Refresh tokeny z rotacją, krótki access token | telefon wysyła zdarzenia w tle; 24-godzinny token bez odświeżania to przerwy w działaniu | backend |
-| P1-9 | Aplikacja mobilna – fundamenty: development build, nawigacja, klient API z odświeżaniem tokena, `SecureStore`, logowanie i rejestracja | | mobile |
+| P1-9 | (Wersja minimalna w F2, sekcja 3.1.) Aplikacja mobilna – fundamenty: development build, nawigacja, klient API z odświeżaniem tokena, `SecureStore`, logowanie i rejestracja | | mobile |
 | P1-10 | Aplikacja mobilna – przechwytywanie: moduł natywny → lokalny bufor → wysyłka do backendu z ponowieniami | | mobile |
-| P1-11 | Aplikacja mobilna – ekrany: kontakty z rolami, słowa kluczowe z poziomami, ustawienia powiadomień | | mobile |
+| P1-11 | (Wersja minimalna w F3, sekcja 3.1.) Aplikacja mobilna – ekrany: kontakty z rolami, słowa kluczowe z poziomami, ustawienia powiadomień | | mobile |
 | P1-12 | Aplikacja mobilna – powiadomienia: kanały Androida per poziom (dźwięk, wibracja, DND), odbiór FCM, akcje „Tak / Nie / Oddzwoniłem”, lista otwartych przypomnień | | mobile |
 | P1-14 | SMS-y operatora o nieodebranym połączeniu („Numer … dzwonil do Ciebie …”) przychodzą z numerem dzwoniącego jako nadawcą – dołączać SMS do nieodebranego połączenia z tego numeru z ostatnich ~2 min zamiast tworzyć nowe zdarzenie (READAI §9) | bez tego jedno połączenie od babci daje 3 zdarzenia CRITICAL | backend |
 | P1-15 | Aplikacja mobilna – ekran „Czy CallBACK będzie działać?”: sprawdzenie uprawnień, roli Call Screening, Autostartu MIUI i ograniczeń baterii, z przyciskami do ustawień | test pokazał, że bez Autostartu SMS przepada bezpowrotnie | mobile |
@@ -104,9 +104,42 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 
 Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie trzeba było przerabiać wcześniejszej pracy.
 
+### 3.1. Wstawka: wstępny frontend przed resztą backendu (decyzja 2026-12-05)
+
+**Dlaczego:** żeby jak najszybciej mieć działającą całość do pokazania (aplikacja + backend), na wypadek gdyby reszty nie udało się zrobić na czas. To **świadome odejście** od kolejności z tabeli 3.2. Backend nie jest porzucony: po wstawce wracamy do niego w punkcie opisanym niżej.
+
+| Krok | Zawartość | Branch | Uwagi |
+|---|---|---|---|
+| F0 | Etap 0: `mobile/` w głównym repo – usunąć wewnętrzne `mobile/.git` (jeden automatyczny commit z create-expo-app, bez zdalnego repo), zacommitować aplikację i prototyp czujników | `callBACK-etap0-mobile-w-repo` | bez tego frontend nie ma branchy ani PR-ów |
+| F1 | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | żeby ekran kontaktów nie powstał na starych rolach |
+| F2 | P1-9 w wersji minimalnej: nawigacja, klient API, logowanie i rejestracja, token w `SecureStore` | `callBACK-mobile-logowanie` | bez refresh tokenów (P1-8 dalej w etapie 7); po wygaśnięciu tokena – ponowne logowanie |
+| F3 | P1-11 w wersji minimalnej: kontakty (lista, dodaj, edytuj, usuń, rola) i słowa kluczowe (lista, dodaj, usuń, poziom) | `callBACK-mobile-kontakty-slowa` | korzysta z endpointów, które już są na `main` |
+| F4 | Zakładka „Czujniki” z obecnym prototypem (podgląd SMS-ów i połączeń na telefonie) | razem z F3 albo osobno | tylko podgląd lokalny, bez wysyłki na serwer (to P1-10) |
+
+**Czego wstawka celowo NIE robi:** wysyłki zdarzeń z telefonu na serwer (P1-10), powiadomień i przypomnień (P1-12, P1-2), lokalnego alarmu (P1-13), ekranu kontroli ustawień (P1-15). Wszystkie wymagają backendu z etapów 2–6.
+
+**Co trzeba będzie później dorobić we frontendzie:** obsługa nowego modelu zdarzenia (P0-6), refresh tokeny (P1-8), ekrany potwierdzeń przypomnień (P1-12). Ekrany z F2–F3 powinny je przyjąć bez przepisywania.
+
+### Punkt powrotu do backendu
+
+Po F4 wracamy do **etapu 2, zadanie P0-3** (odbiorca zdarzenia z tokena, nie z JSON-a), a potem dalej według tabeli 3.2.
+
+Warunek wstępny: na `main` musi być potok przetwarzania i konfiguracja RabbitMQ. Dziś leżą na branchach, które porządkuje autor:
+
+| Branch | Zawartość | Stan 2026-12-05 |
+|---|---|---|
+| `callBACK-lancuch-odpowiedzialnosci-dla-potoku-wejsciowego` (`4b63aea`) | potok, `IngestionController`, Outbox | wypchnięty, bez PR; może kolidować z wersją modułu słów kluczowych z PR #3 |
+| `callBACK-rabbtmq-config` (`b1abe30`, „wip”) | RabbitMQ, FCM, publikowanie Outbox | tylko lokalnie |
+
+Zmiany w etapach 2–4 wynikające ze wstawki:
+- **Etap 3:** migracja V2 jest już zajęta przez F1, więc E.164 / UNIQUE / typ zdarzenia idą jako **V3**; role są już zrobione.
+- **Etap 4 (P0-7):** zostaje poziom słów kluczowych 25/40/55, najsilniejsze słowo zamiast sumy i opcja nieznanych numerów; punkty ról zrobione w F1.
+
+### 3.2. Kolejność etapów
+
 | Etap | Zawartość | Uwagi |
 |---|---|---|
-| 0. Porządek w repo | decyzja w sprawie `mobile/`: to osobne repozytorium git w środku projektu, a prototyp modułu natywnego nie jest w nim zacommitowany; commit reorganizacji dokumentów | faza 4 zacommitowana jako `b1abe30` |
+| 0. Porządek w repo | `mobile/` w głównym repo (decyzja 2026-12-05) – realizowane jako F0 we wstawce 3.1; dokumenty zacommitowane na `callBACK-dokumentacja-readai-roadmap` | |
 | 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
 | 2. Krytyczne bezpieczeństwo | P0-3, ~~P0-4~~ (zrobione), P1-7 | małe zmiany, duży zysk |
 | 3. Model danych v2 | P0-5, P0-6 (migracja V2: E.164, UNIQUE, typ zdarzenia, role, poziomy słów, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
@@ -136,6 +169,7 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-05 | Decyzja: wstępny frontend przed resztą backendu (sekcja 3.1, kroki F0–F4). Punkt powrotu do backendu: etap 2, P0-3, po scaleniu branchy z potokiem i RabbitMQ. `mobile/` będzie częścią głównego repo (etap 0 = F0). |
 | 2026-12-05 | P0-4 zrobione (branch `callBACK-p0-4-sekret-jwt`): sekret JWT tylko z `JWT_SECRET`, walidacja długości przy starcie, `UTF_8`, wąski `catch` w `isTokenValid`, `JwtServiceTest` (7 testów). Instrukcja w README §1.5. Nowa zasada: jedno zadanie = jeden branch + PR. |
 | 2026-11-30 | Test prototypu na Redmi Note 7 (Android 10, MIUI), wyniki w `SPIKE.md`. SMS: źródło A działa na wierzchu i w tle; przy zamkniętej aplikacji bez Autostartu SMS przepada. Połączenia: B daje stan bez numeru, C daje numer i działa nawet przy zabitym procesie. Zmieniono P0-1 i P0-2; dodano P1-14 (SMS-y operatora) i P1-15 (ekran kontroli ustawień). Do pakietu `mobile` doszły `typescript` i `@types/react` (wymagane przez Metro). |
 | 2026-11-30 | Decyzje: polskie znaki w słowach kluczowych są ignorowane (READAI §7.3, P0-8); rola NONE tymczasowo = 0 pkt, słowa kluczowe działają (READAI §7.2, do powrotu w §13.1, P0-7). |
