@@ -1,0 +1,91 @@
+package expo.modules.callbacksensors
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import android.provider.Telephony
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+class CallbackSensorsModule : Module() {
+
+  private val context: Context
+    get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  override fun definition() = ModuleDefinition {
+    Name("CallbackSensors")
+
+    Events(EVENT_NAME)
+
+    OnCreate {
+      SensorEventStore.setListener { event -> this@CallbackSensorsModule.sendEvent(EVENT_NAME, event) }
+    }
+
+    OnDestroy {
+      SensorEventStore.setListener(null)
+    }
+
+    Function("getStatus") {
+      val ctx = context
+      mapOf(
+        "sdkInt" to Build.VERSION.SDK_INT,
+        "manufacturer" to Build.MANUFACTURER,
+        "model" to Build.MODEL,
+        "defaultSmsPackage" to Telephony.Sms.getDefaultSmsPackage(ctx),
+        "receiveSms" to isGranted(ctx, Manifest.permission.RECEIVE_SMS),
+        "readPhoneState" to isGranted(ctx, Manifest.permission.READ_PHONE_STATE),
+        "readCallLog" to isGranted(ctx, Manifest.permission.READ_CALL_LOG),
+        "notificationListenerEnabled" to
+          NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName),
+        "callScreeningRoleAvailable" to callScreeningRole(ctx)?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING),
+        "callScreeningRoleHeld" to callScreeningRole(ctx)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+      )
+    }
+
+    AsyncFunction("getRecentEvents") {
+      SensorEventStore.readAll(context)
+    }
+
+    AsyncFunction("clearEvents") {
+      SensorEventStore.clear(context)
+    }
+
+    Function("openNotificationListenerSettings") {
+      launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    Function("requestCallScreeningRole") {
+      val roleManager = callScreeningRole(context) ?: return@Function false
+      if (!roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) return@Function false
+      launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+      true
+    }
+  }
+
+  private fun isGranted(ctx: Context, permission: String) =
+    ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
+
+  private fun callScreeningRole(ctx: Context): RoleManager? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ctx.getSystemService(RoleManager::class.java) else null
+
+  private fun launch(intent: Intent) {
+    val activity = appContext.currentActivity
+    if (activity != null) {
+      activity.startActivityForResult(intent, REQUEST_CODE)
+    } else {
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+  }
+
+  companion object {
+    const val EVENT_NAME = "onSensorEvent"
+    private const val REQUEST_CODE = 4711
+  }
+}

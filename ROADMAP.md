@@ -31,7 +31,8 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Kolejki | topologia RabbitMQ: exchange główny i DLX, kolejki critical, high, standard i DLQ, konwerter JSON | `config/RabbitMQConfig.java` |
 | FCM | inicjalizacja Firebase z trybem symulacji (dry-run), gdy brak klucza | `config/FirebaseConfig.java`, `infrastructure/notification/` |
 | Kontakty i słowa | CRUD z kontrolą właściciela rekordu (ochrona przed IDOR) | `ContactServiceImpl`, `KeywordServiceImpl` |
-| Mobile – prototyp | lokalny moduł Expo w Kotlinie (SMS, stan połączeń, filtrowanie połączeń, odczyt powiadomień) i ekran testowy; kompiluje się do APK | `mobile/modules/callback-sensors/`, `mobile/App.js` |
+| Mobile – prototyp | lokalny moduł Expo w Kotlinie (SMS, stan połączeń, filtrowanie połączeń, odczyt powiadomień) i ekran testowy; kompiluje się do APK i działa na Redmi Note 7 (test 2026-11-30) | `mobile/modules/callback-sensors/`, `mobile/App.js` |
+| Repozytorium | aplikacja mobilna śledzona w głównym repo (bez zagnieżdżonego `.git`); build modułu natywnego w `.gitignore` | `mobile/` |
 
 ---
 
@@ -110,7 +111,7 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 
 | Krok | Zawartość | Branch | Uwagi |
 |---|---|---|---|
-| F0 | Etap 0: `mobile/` w głównym repo – usunąć wewnętrzne `mobile/.git` (jeden automatyczny commit z create-expo-app, bez zdalnego repo), zacommitować aplikację i prototyp czujników | `callBACK-etap0-mobile-w-repo` | bez tego frontend nie ma branchy ani PR-ów |
+| ~~F0~~ ✅ | Etap 0: `mobile/` w głównym repo – usunąć wewnętrzne `mobile/.git` (jeden automatyczny commit z create-expo-app, bez zdalnego repo), zacommitować aplikację i prototyp czujników | `callBACK-etap0-mobile-w-repo` | zrobione 2026-12-05 |
 | F1 | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | żeby ekran kontaktów nie powstał na starych rolach |
 | F2 | P1-9 w wersji minimalnej: nawigacja, klient API, logowanie i rejestracja, token w `SecureStore` | `callBACK-mobile-logowanie` | bez refresh tokenów (P1-8 dalej w etapie 7); po wygaśnięciu tokena – ponowne logowanie |
 | F3 | P1-11 w wersji minimalnej: kontakty (lista, dodaj, edytuj, usuń, rola) i słowa kluczowe (lista, dodaj, usuń, poziom) | `callBACK-mobile-kontakty-slowa` | korzysta z endpointów, które już są na `main` |
@@ -139,7 +140,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Etap | Zawartość | Uwagi |
 |---|---|---|
-| 0. Porządek w repo | `mobile/` w głównym repo (decyzja 2026-12-05) – realizowane jako F0 we wstawce 3.1; dokumenty zacommitowane na `callBACK-dokumentacja-readai-roadmap` | |
+| ~~0. Porządek w repo~~ ✅ | `mobile/` w głównym repo (F0, branch `callBACK-etap0-mobile-w-repo`); dokumenty na `callBACK-dokumentacja-readai-roadmap` | zrobione 2026-12-05 |
 | 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
 | 2. Krytyczne bezpieczeństwo | P0-3, ~~P0-4~~ (zrobione), P1-7 | małe zmiany, duży zysk |
 | 3. Model danych v2 | P0-5, P0-6 (migracja V2: E.164, UNIQUE, typ zdarzenia, role, poziomy słów, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
@@ -169,6 +170,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-05 | F0 / etap 0 zrobione: usunięto zagnieżdżone repo `mobile/.git` (jeden commit startowy create-expo-app, bez zdalnego repo), `mobile/` śledzone w głównym repo razem z prototypem `callback-sensors` i wynikami testu w `SPIKE.md`. |
 | 2026-12-05 | Decyzja: wstępny frontend przed resztą backendu (sekcja 3.1, kroki F0–F4). Punkt powrotu do backendu: etap 2, P0-3, po scaleniu branchy z potokiem i RabbitMQ. `mobile/` będzie częścią głównego repo (etap 0 = F0). |
 | 2026-12-05 | P0-4 zrobione (branch `callBACK-p0-4-sekret-jwt`): sekret JWT tylko z `JWT_SECRET`, walidacja długości przy starcie, `UTF_8`, wąski `catch` w `isTokenValid`, `JwtServiceTest` (7 testów). Instrukcja w README §1.5. Nowa zasada: jedno zadanie = jeden branch + PR. |
 | 2026-11-30 | Test prototypu na Redmi Note 7 (Android 10, MIUI), wyniki w `SPIKE.md`. SMS: źródło A działa na wierzchu i w tle; przy zamkniętej aplikacji bez Autostartu SMS przepada. Połączenia: B daje stan bez numeru, C daje numer i działa nawet przy zabitym procesie. Zmieniono P0-1 i P0-2; dodano P1-14 (SMS-y operatora) i P1-15 (ekran kontroli ustawień). Do pakietu `mobile` doszły `typescript` i `@types/react` (wymagane przez Metro). |
