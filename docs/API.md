@@ -16,14 +16,14 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 
 ### Dodawanie nowego kontaktu
 * **URL:** `POST /api/v1/contacts`
-* **Zasady walidacji:** Imię (max 150 znaków), telefon (wymagany, format z plusem lub bez, cyfry, spacje, myślniki, max 30 znaków), email (opcjonalny, musi być poprawny), rola (VIP, FAMILY, MANAGEMENT, CLIENT, STANDARD).
+* **Zasady walidacji:** Imię (max 150 znaków), telefon (wymagany, format z plusem lub bez, cyfry, spacje, myślniki, max 30 znaków), email (opcjonalny, musi być poprawny), rola (NONE, LOW, MEDIUM, HIGH, CRITICAL – od migracji V2, patrz READAI §7.2).
 * **Przykładowy Request (Body -> raw -> JSON):**
 ```json
 {
   "name": "Jan Kowalski",
   "phoneNumber": "+48 123 456 789",
   "email": "jan.kowalski@example.com",
-  "priorityRole": "VIP"
+  "priorityRole": "CRITICAL"
 }
 ```
 * **Oczekiwany Response (201 Created):**
@@ -33,7 +33,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
   "name": "Jan Kowalski",
   "phoneNumber": "+48 123 456 789",
   "email": "jan.kowalski@example.com",
-  "priorityRole": "VIP"
+  "priorityRole": "CRITICAL"
 }
 ```
 
@@ -49,7 +49,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
       "name": "Jan Kowalski",
       "phoneNumber": "+48 123 456 789",
       "email": "jan.kowalski@example.com",
-      "priorityRole": "VIP"
+      "priorityRole": "CRITICAL"
     }
   ],
   "pageable": {
@@ -84,7 +84,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
   "name": "Jan Kowalski (Zaktualizowany)",
   "phoneNumber": "+48 111 222 333",
   "email": "jan.nowy@example.com",
-  "priorityRole": "FAMILY"
+  "priorityRole": "MEDIUM"
 }
 ```
 * **Oczekiwany Response (200 OK):**
@@ -94,7 +94,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
   "name": "Jan Kowalski (Zaktualizowany)",
   "phoneNumber": "+48 111 222 333",
   "email": "jan.nowy@example.com",
-  "priorityRole": "FAMILY"
+  "priorityRole": "MEDIUM"
 }
 ```
 

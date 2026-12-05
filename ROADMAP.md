@@ -22,6 +22,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Środowisko | Docker Compose: PostgreSQL 15 i RabbitMQ z panelem, własna sieć, healthchecki, limity pamięci, wolumeny | `docker-compose.yml` |
 | Baza | Flyway z migracją V1 (7 tabel, indeksy, klucze obce), Hibernate w trybie `validate` | `backend/src/main/resources/db/migration/V1__init_schema.sql` |
 | Hasła | BCrypt z siłą 12 | `config/SecurityConfig.java` |
+| Role kontaktów (F1) | NONE / LOW / MEDIUM / HIGH / CRITICAL = 0 / 10 / 25 / 50 / 80 pkt, nieznany numer 0; punkty w konfiguracji `callback.priority.*`; migracja V2 przenosi stare role i dodaje CHECK; 8 testów | `domain/model/PriorityRole.java`, `config/PriorityScoringProperties.java`, `ContactRoleStrategy`, `V2__contact_roles_by_level.sql` |
 | Sekret JWT (P0-4) | tylko ze zmiennej `JWT_SECRET`, bez wartości domyślnej; brak albo mniej niż 32 bajty UTF-8 = aplikacja nie startuje; klucz liczony raz; 7 testów jednostkowych | `infrastructure/security/JwtService.java`, `JwtServiceTest` |
 | Bezpieczeństwo HTTP | bezstanowe sesje, CSRF wyłączone dla REST, publiczne tylko `/api/v1/auth/**` | `config/SecurityConfig.java` |
 | Potok przetwarzania | Chain of Responsibility: kroki sortowane po `getOrder()` (sanityzacja → kontakt → słowa → punktacja → zapis) | `application/pipeline/` |
@@ -112,7 +113,7 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 | Krok | Zawartość | Branch | Uwagi |
 |---|---|---|---|
 | ~~F0~~ ✅ | Etap 0: `mobile/` w głównym repo – usunąć wewnętrzne `mobile/.git` (jeden automatyczny commit z create-expo-app, bez zdalnego repo), zacommitować aplikację i prototyp czujników | `callBACK-etap0-mobile-w-repo` | zrobione 2026-12-05 |
-| F1 | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | żeby ekran kontaktów nie powstał na starych rolach |
+| ~~F1~~ ✅ | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | zrobione 2026-12-05; migracja V2 niesprawdzona na PostgreSQL (Docker nie działał) |
 | F2 | P1-9 w wersji minimalnej: nawigacja, klient API, logowanie i rejestracja, token w `SecureStore` | `callBACK-mobile-logowanie` | bez refresh tokenów (P1-8 dalej w etapie 7); po wygaśnięciu tokena – ponowne logowanie |
 | F3 | P1-11 w wersji minimalnej: kontakty (lista, dodaj, edytuj, usuń, rola) i słowa kluczowe (lista, dodaj, usuń, poziom) | `callBACK-mobile-kontakty-slowa` | korzysta z endpointów, które już są na `main` |
 | F4 | Zakładka „Czujniki” z obecnym prototypem (podgląd SMS-ów i połączeń na telefonie) | razem z F3 albo osobno | tylko podgląd lokalny, bez wysyłki na serwer (to P1-10) |
@@ -170,6 +171,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-05 | F1 zrobione (branch `callBACK-role-kontaktow`): role NONE–CRITICAL, punkty 0/10/25/50/80 z konfiguracji, migracja V2 (FAMILY→HIGH, MANAGEMENT/CLIENT→MEDIUM, STANDARD→LOW, CHECK na wartości), `ContactRoleStrategyTest` (8 testów). Zaktualizowane README, API.md, ARCHITEKTURA.md, READAI §7.2. Do sprawdzenia: migracja na PostgreSQL. |
 | 2026-12-05 | Nowy dokument `docs/NOTATKI-IMPLEMENTACYJNE.md` (materiał do pracy): problemy z testu na telefonie, środowiska i wymagań, decyzje projektowe, ważne fragmenty kodu. Uzupełniany przy każdym zadaniu. |
 | 2026-12-05 | F0 / etap 0 zrobione: usunięto zagnieżdżone repo `mobile/.git` (jeden commit startowy create-expo-app, bez zdalnego repo), `mobile/` śledzone w głównym repo razem z prototypem `callback-sensors` i wynikami testu w `SPIKE.md`. |
 | 2026-12-05 | Decyzja: wstępny frontend przed resztą backendu (sekcja 3.1, kroki F0–F4). Punkt powrotu do backendu: etap 2, P0-3, po scaleniu branchy z potokiem i RabbitMQ. `mobile/` będzie częścią głównego repo (etap 0 = F0). |

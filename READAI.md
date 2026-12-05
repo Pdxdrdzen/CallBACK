@@ -152,7 +152,7 @@ Zasady szczegółowe:
 - **Słowa kluczowe są globalne** dla użytkownika, a nie przypisane do kontaktu [ustalone].
 - **Nieznane numery:** słowa kluczowe domyślnie nie działają; użytkownik może to włączyć w ustawieniach [ustalone].
 - **Połączenia nie mają treści**, więc ich priorytet wynika tylko z roli kontaktu.
-- Enum `PriorityRole` w kodzie (dziś FAMILY, MANAGEMENT, CLIENT, STANDARD) zmienia się na NONE, LOW, MEDIUM, HIGH, CRITICAL.
+- Enum `PriorityRole` w kodzie to NONE, LOW, MEDIUM, HIGH, CRITICAL (zrobione 2026-12-05, migracja V2). Punkty za role są w konfiguracji (`callback.priority.role-points`).
 
 ### 7.3. Dopasowanie słów kluczowych [propozycja]
 

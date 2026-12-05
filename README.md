@@ -81,7 +81,7 @@ spring.flyway.baseline-on-migrate=true
 
 #### Tabele utworzone w migracji V1:
 1. `users` – konta użytkowników, hashe haseł i role systemowe.
-2. `contacts` – baza zaufanych kontaktów powiązanych z użytkownikiem wraz z rolami priorytetowymi (`VIP`, `FAMILY`, `MANAGEMENT`, itd.).
+2. `contacts` – baza zaufanych kontaktów powiązanych z użytkownikiem wraz z rolami priorytetowymi (`NONE`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` – od migracji V2).
 3. `emergency_keywords` – słowa kluczowe podnoszące wagę alarmową wraz z obsługą wyrażeń regularnych (ochrona ReDoS).
 4. `notification_rules` – konfiguracja reguł powiadomień, profili wibracyjnych, kanałów audio i omijania DND.
 5. `incoming_messages` – historia przychodzących komunikatów wraz ze statusem i wyliczonym poziomem priorytetu.

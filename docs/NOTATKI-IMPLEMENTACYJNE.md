@@ -90,6 +90,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
 
+### 2.6. Role kontaktów według poziomu, punkty w konfiguracji (2026-12-05, F1)
+
+- Stare role opisywały **relację** (FAMILY, MANAGEMENT, CLIENT, STANDARD), co nie mówi, jak ważna jest wiadomość: rodzina bywa mniej pilna niż przełożony i odwrotnie. Nowe role opisują **poziom** (NONE–CRITICAL) – użytkownik wprost decyduje, jak traktować zwykłą wiadomość od tej osoby.
+- Punkty nie są wpisane w `switch`, tylko w `PriorityScoringProperties` (`@ConfigurationProperties`), z wartościami domyślnymi w kodzie. Można je zmienić w `application.properties` bez rekompilacji – ważne, bo kalibracja (READAI §7.2) może się jeszcze zmienić, a znaczenie NONE jest tymczasowe.
+- Migracja danych (V2): stare role mapowane na najbliższy poziom według dawnych punktów (FAMILY 45 → HIGH, MANAGEMENT 40 i CLIENT 25 → MEDIUM, STANDARD 10 → LOW). **Nikt nie dostaje automatycznie CRITICAL** – ta rola uruchamia natarczywe przypomnienia, więc użytkownik powinien nadać ją świadomie. Dodano `CHECK` na dozwolone wartości, żeby baza nie przyjęła roli spoza enuma.
+- **Do pracy:** przykład ewolucji schematu przez Flyway z migracją danych, nie tylko struktury.
+
 ### 2.4. Sekret JWT bez wartości domyślnej, fail-fast (2026-12-05, P0-4)
 
 - Wcześniej sekret miał wartość domyślną w kodzie – każdy z dostępem do repozytorium mógł podrobić token dowolnego użytkownika.
@@ -113,6 +120,8 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 | Ocena priorytetu (Strategy) | `backend/…/application/strategy/` | strategie sumowane w `PriorityEvaluator`; reguły punktacji wymienne bez zmiany potoku |
 | Transactional Outbox + `FOR UPDATE SKIP LOCKED` | `pipeline/step/OutboxPersistenceStep.java`, `OutboxEventJpaRepository` | wiadomość i zdarzenie w jednej transakcji; bezpieczne pobieranie przy wielu instancjach |
 | Sekret JWT | `backend/…/infrastructure/security/JwtService.java` | patrz 2.4 |
+| Punkty za role w konfiguracji | `backend/…/config/PriorityScoringProperties.java`, `ContactRoleStrategy` | patrz 2.6 |
+| Migracja ról z danymi | `backend/src/main/resources/db/migration/V2__contact_roles_by_level.sql` | patrz 2.6 |
 | Moduł natywny Expo | `mobile/modules/callback-sensors/` | Kotlin DSL Expo Modules (`Name`, `Events`, `Function`), autolinking lokalnego modułu, zdarzenia do JS przez `sendEvent` |
 | Wykrywanie połączeń bez działającej aplikacji | `CallbackScreeningService.kt` | rola Call Screening – system sam uruchamia aplikację; przepuszcza połączenie bez zmian |
 | Odbiór SMS-ów | `SmsReceiver.kt` | sklejanie części wiadomości wieloczęściowej po nadawcy |

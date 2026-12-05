@@ -34,6 +34,6 @@ Serce systemu odpowiadające za wyliczanie wagi przychodzących komunikatów.
 
 *   `MessageProcessingContext.java` – Kontekst przetwarzania. Przechowuje stan początkowy wiadomości, wyniki pośrednie (wykryty kontakt, dopasowane słowa) oraz wynik ostateczny.
 *   `PriorityEvaluationStrategy.java` – Główny interfejs (kontrakt) dla wszystkich reguł punktujących.
-*   `ContactRoleStrategy.java` – Przydziela punkty bazowe na podstawie tożsamości nadawcy (np. VIP = 50 pkt, STANDARD = 10 pkt).
+*   `ContactRoleStrategy.java` – Przydziela punkty bazowe na podstawie tożsamości nadawcy (NONE 0, LOW 10, MEDIUM 25, HIGH 50, CRITICAL 80, nieznany numer 0; wartości w `PriorityScoringProperties`, nadpisywalne w konfiguracji).
 *   `KeywordMatchStrategy.java` – Analizuje wykryte słowa kluczowe, sumuje ich wagi i mnoży przez 10 (dostosowując do skali 100-punktowej).
 *   `PriorityEvaluator.java` – Orkiestrator strategii. Agreguje punkty ze wszystkich dostępnych implementacji reguł i przypisuje ostateczny status priorytetu (CRITICAL, HIGH, MEDIUM, LOW).
