@@ -2,6 +2,17 @@
 
 CallBACK to system inteligentnej segregacji (triage) wiadomości przychodzących, klasyfikacji priorytetów oraz niezawodnego dostarczania powiadomień Push (FCM) z omijaniem trybu wyciszenia (DND) dla zdarzeń o statusie krytycznym oraz pilnowaniem SLA kontaktu zwrotnego.
 
+## Dokumentacja
+
+| Plik | Zawartość |
+|---|---|
+| [READAI.md](READAI.md) | jak system ma działać: problem, scenariusze, priorytety, przypomnienia, przypadki skrajne |
+| [ROADMAP.md](ROADMAP.md) | stan projektu: co zrobione, co do zrobienia (priorytety), kolejność, dziennik zmian |
+| [docs/API.md](docs/API.md) | endpointy REST i przykładowe żądania |
+| [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) | opis pakietów i klas backendu |
+| [docs/przeglad-kodu-2026-11-29.md](docs/przeglad-kodu-2026-11-29.md) | przegląd kodu: bezpieczeństwo, błędy logiki, rozbieżności |
+| [mobile/modules/callback-sensors/SPIKE.md](mobile/modules/callback-sensors/SPIKE.md) | prototyp odbioru SMS-ów i połączeń na Androidzie, instrukcja testu |
+
 ---
 
 ## 1. Konfiguracja Środowiska Bazodanowego i Kontenerów

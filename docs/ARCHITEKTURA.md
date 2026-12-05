@@ -1,5 +1,7 @@
 # CallBACK - Mapa Architektury i Opis Kodu
 
+> **Uwaga (2026-11-30):** projekt ma architekturę warstwową, nie heksagonalną ([READAI.md](../READAI.md) §11). Opis nie obejmuje jeszcze fazy 4 (RabbitMQ, Outbox, FCM) ani modułu mobilnego. Opisane tu wagi słów (1–5, mnożone przez 10) i punkty ról zostaną zastąpione kalibracją z READAI §7.2.
+
 Dokument ten opisuje strukturę katalogów oraz odpowiedzialność poszczególnych plików w systemie CallBACK. Architektura opiera się na podziale warstwowym (Clean Architecture / Hexagonal Architecture).
 
 ## 1. Warstwa Infrastruktury (`infrastructure`)

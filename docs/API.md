@@ -1,5 +1,7 @@
 # Dokumentacja API - CallBACK (Faza 1 i 2)
 
+> **Uwaga (2026-11-30):** dokument częściowo rozjeżdża się z kodem. W kodzie słowa kluczowe mają endpointy `/keywords/create` i `/keywords/get`, pole nazywa się `keyword`, nie ma roli `VIP`, a limity imienia i telefonu są inne. Ujednolicenie to zadania P3-1 i P3-2 w [ROADMAP.md](../ROADMAP.md). Role i wagi zmienią się też zgodnie z [READAI.md](../READAI.md) §7.
+
 Poniższa dokumentacja opisuje zaimplementowane dotychczas funkcjonalności backendu, wymagane formaty danych (payload) oraz przykładowe odpowiedzi serwera. Wszystkie zabezpieczone endpointy wymagają przekazania nagłówka autoryzacyjnego z tokenem JWT.
 
 ## 0. Autoryzacja i autentykacja (Faza 1)

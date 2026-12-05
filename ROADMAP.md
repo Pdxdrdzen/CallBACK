@@ -1,340 +1,145 @@
-# CallBACK - Kompleksowa Mapa Drogowa i Specyfikacja Techniczna (Roadmap)
+# CallBACK – Roadmapa
 
-Dokument zawiera szczegółową, inżynierską listę zadań krok po kroku od stanu obecnego do pełnego wdrożenia produkcyjnego. Projekt realizowany jest zgodnie ze standardami architektury czystej (Clean Architecture), Domain-Driven Design (DDD), z pełnym uwzględnieniem wzorców projektowych, zabezpieczeń przed atakami (SQL Injection, XSS, DoS) oraz rygorystycznymi procedurami testowymi.
+Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
 
----
+**Stan na:** 2026-11-30
+**Gałąź robocza:** `callBACK-rabbtmq-config`
 
-## SPIS TREŚCI
-1. [Struktura i Konwencje Projektu](#1-struktura-i-konwencje-projektu)
-2. [Faza 0: Środowisko Kontenerowe i Migracje Bazy Danych](#faza-0-środowisko-kontenerowe-i-migracje-bazy-danych)
-3. [Faza 1: Backend - Rdzeń Architektury, Bezpieczeństwo i Autoryzacja](#faza-1-backend---rdzeń-architektury-bezpieczeństwo-i-autoryzacja)
-4. [Faza 2: Backend - Zarządzanie Kontaktami, Regułami i Słowami Kluczowymi](#faza-2-backend---zarządzanie-kontaktami-regułami-i-słowami-kluczowymi)
-5. [Faza 3: Backend - Silnik Triage, Priorytetyzacji i Łańcuch Przetwarzania](#faza-3-backend---silnik-triage-priorytetyzacji-i-łańcuch-przetwarzania)
-6. [Faza 4: Backend - Kolejkowanie (RabbitMQ), Outbox Pattern i Integracja FCM](#faza-4-backend---kolejkowanie-rabbitmq-outbox-pattern-i-integracja-fcm)
-7. [Faza 5: Frontend Mobilny - Fundamenty i Autoryzacja (React Native / Expo 57)](#faza-5-frontend-mobilny---fundamenty-i-autoryzacja-react-native--expo-57)
-8. [Faza 6: Frontend Mobilny - Ekrany Biznesowe i Doświadczenie Użytkownika](#faza-6-frontend-mobilny---ekrany-biznesowe-i-doświadczenie-użytkownika)
-9. [Faza 7: Frontend Mobilny - Odbiór Powiadomień Push i Tło](#faza-7-frontend-mobilny---odbiór-powiadomień-push-i-tło)
-10. [Faza 8: Testy Automatyczne, Audyt Bezpieczeństwa, Diagramy i Dokumentacja](#faza-8-testy-automatyczne-audyt-bezpieczeństwa-diagramy-i-dokumentacja)
+Priorytety:
+- **P0** – blokuje sens systemu albo jest luką bezpieczeństwa; robić najpierw.
+- **P1** – rdzeń tematu pracy; bez tego praca jest niekompletna.
+- **P2** – wymagane przez temat lub dobre praktyki, ale system działa bez tego.
+- **P3** – porządki, dokumentacja, rzeczy opcjonalne.
 
 ---
 
-## 1. STRUKTURA I KONWENCJE PROJEKTU
+## 1. Zrobione i działa (nie wymaga zmian)
 
-### 1.1. Standardy Bezpieczeństwa (Security-First)
-- **Zero Raw Queries**: Wszelkie operacje na bazie PostgreSQL przechodzą przez parametryzowane zapytania JPA / JPQL lub bezpieczne metody interfejsów repozytoriów. Żaden fragment SQL nie może być sklejany operatorem `+` ani konkatenacją ciągów.
-- **Sanityzacja Danych Wejściowych**: Wszystkie dane tekstowe z zewnątrz podlegają oczyszczaniu z tagów HTML, JavaScript oraz sekwencji sterujących przed przekazaniem do silnika reguł.
-- **Ochrona przed DoS i Brute-Force**: Zastosowanie algorytmu Token Bucket (`Bucket4j`) na endpointach logowania, rejestracji oraz ingestion webhooków.
-- **Zabezpieczenie przed ReDoS**: Wyrażenia regularne definiowane przez użytkownika przechodzą walidację złożoności i są wykonywane z ograniczonym czasem CPU (timeout).
-- **Zasada Najmniejszych Uprawnień**: Izolacja tożsamości użytkowników – każde zapytanie modyfikujące lub odczytujące dane weryfikuje przynależność zasobu do `userId` zalogowanego podmiotu (ochrona przed IDOR).
+Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów automatycznych, więc „działa” oznacza „poprawne w przeglądzie”, a nie „przetestowane”.
 
-### 1.2. Konwencje Wizualne i UI
-- **Zero infantylnych emotikonów**: Zamiast systemowych emoji stosowane są wyłącznie profesjonalne ikony wektorowe (Lucide Icons / SVG).
-- **Spójna paleta kolorów**: Kodowanie priorytetów (Critical: Karmazyn/Czerwień alarmowa `#E11D48`, High: Głęboki Bursztyn `#D97706`, Medium: Indygo/Niebieski `#2563EB`, Low: Szarość techniczna `#64748B`).
-
----
-
-## FAZA 0: ŚRODOWISKO KONTENEROWE I MIGRACJE BAZY DANYCH
-
-### Krok 0.1: Wzmocnienie konfiguracji Docker Compose
-- **Plik**: `docker-compose.yml`
-- **Podzadanie 0.1.1**: Dodanie dedykowanej sieci mostkowej `callback-net` izolującej kontenery przed bezpośrednim dostępem z zewnątrz (w środowisku produkcyjnym porty bazodanowe nie są wystawiane publicznie).
-- **Podzadanie 0.1.2**: Dodanie sekcji `healthcheck` dla PostgreSQL (`pg_isready -U callback_user -d callback_db -t 3`) oraz RabbitMQ (`rabbitmq-diagnostics -q ping`).
-- **Podzadanie 0.1.3**: Skonfigurowanie limitów pamięciowych (`deploy.resources.limits.memory`) dla stabilności działania.
-
-### Krok 0.2: Migracje Bazy Danych (Flyway)
-- **Konfiguracja**: Dodanie w `backend/build.gradle` zależności `org.flywaydb:flyway-core` oraz `org.flywaydb:flyway-database-postgresql`.
-- **Wyłączenie**: Zmiana w `application.properties` z `spring.jpa.hibernate.ddl-auto=update` na `spring.jpa.hibernate.ddl-auto=validate` oraz aktywacja Flyway.
-- **Plik**: `backend/src/main/resources/db/migration/V1__init_schema.sql`
-  - **Tabela `users`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `email VARCHAR(255) NOT NULL UNIQUE`, `password_hash VARCHAR(255) NOT NULL`, `role VARCHAR(50) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`.
-  - **Tabela `contacts`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `name VARCHAR(150) NOT NULL`, `phone_number VARCHAR(30) NOT NULL`, `email VARCHAR(255)`, `priority_role VARCHAR(50) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`.
-    - Indeksy: `idx_contacts_user_phone (user_id, phone_number)`.
-  - **Tabela `emergency_keywords`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `keyword VARCHAR(100) NOT NULL`, `weight INT NOT NULL CHECK (weight BETWEEN 1 AND 100)`, `is_regex BOOLEAN NOT NULL DEFAULT FALSE`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`.
-    - Indeksy: `idx_keywords_user_active (user_id, is_active)`.
-  - **Tabela `notification_rules`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `min_priority VARCHAR(50) NOT NULL`, `sound_channel VARCHAR(100) NOT NULL`, `vibration_pattern VARCHAR(100) NOT NULL`, `override_dnd BOOLEAN NOT NULL DEFAULT FALSE`.
-  - **Tabela `incoming_messages`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `recipient_user_id UUID NOT NULL REFERENCES users(id)`, `sender_identifier VARCHAR(100) NOT NULL`, `raw_content TEXT NOT NULL`, `sanitized_content TEXT NOT NULL`, `calculated_priority VARCHAR(50) NOT NULL`, `status VARCHAR(50) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`.
-  - **Tabela `interaction_sla_records`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `message_id UUID NOT NULL REFERENCES incoming_messages(id) ON DELETE CASCADE`, `user_id UUID NOT NULL REFERENCES users(id)`, `deadline_at TIMESTAMPTZ NOT NULL`, `status VARCHAR(50) NOT NULL`, `acknowledged_at TIMESTAMPTZ`.
-  - **Tabela `outbox_events`**:
-    - Kolumny: `id UUID PRIMARY KEY`, `aggregate_type VARCHAR(100) NOT NULL`, `aggregate_id VARCHAR(100) NOT NULL`, `event_type VARCHAR(100) NOT NULL`, `payload JSONB NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`, `processed BOOLEAN NOT NULL DEFAULT FALSE`.
-    - Indeksy: `idx_outbox_unprocessed (processed, created_at) WHERE processed = FALSE`.
-
-### Krok 0.3: Dokumentacja Bazy Danych
-- **Plik diagramu**: `uml/database_erd.puml` – pełen schemat relacyjny tabel z kluczami obcymi i indeksami.
-- **Aktualizacja README**: Wpisanie sekcji konfiguracji środowiska bazodanowego.
+| Obszar | Co jest | Gdzie |
+|---|---|---|
+| Środowisko | Docker Compose: PostgreSQL 15 i RabbitMQ z panelem, własna sieć, healthchecki, limity pamięci, wolumeny | `docker-compose.yml` |
+| Baza | Flyway z migracją V1 (7 tabel, indeksy, klucze obce), Hibernate w trybie `validate` | `backend/src/main/resources/db/migration/V1__init_schema.sql` |
+| Hasła | BCrypt z siłą 12 | `config/SecurityConfig.java` |
+| Bezpieczeństwo HTTP | bezstanowe sesje, CSRF wyłączone dla REST, publiczne tylko `/api/v1/auth/**` | `config/SecurityConfig.java` |
+| Potok przetwarzania | Chain of Responsibility: kroki sortowane po `getOrder()` (sanityzacja → kontakt → słowa → punktacja → zapis) | `application/pipeline/` |
+| Punktacja | Strategy: lista strategii sumowana w `PriorityEvaluator`, progi 80/50/25 zgodne z READAI | `application/strategy/` |
+| Outbox | wiadomość i zdarzenie Outbox zapisywane w jednej transakcji | `pipeline/step/OutboxPersistenceStep.java` |
+| Outbox – odczyt | pobieranie partii z `FOR UPDATE SKIP LOCKED` (bezpieczne przy wielu instancjach) | `persistence/repository/OutboxEventJpaRepository.java` |
+| Kolejki | topologia RabbitMQ: exchange główny i DLX, kolejki critical, high, standard i DLQ, konwerter JSON | `config/RabbitMQConfig.java` |
+| FCM | inicjalizacja Firebase z trybem symulacji (dry-run), gdy brak klucza | `config/FirebaseConfig.java`, `infrastructure/notification/` |
+| Kontakty i słowa | CRUD z kontrolą właściciela rekordu (ochrona przed IDOR) | `ContactServiceImpl`, `KeywordServiceImpl` |
+| Mobile – prototyp | lokalny moduł Expo w Kotlinie (SMS, stan połączeń, filtrowanie połączeń, odczyt powiadomień) i ekran testowy; kompiluje się do APK | `mobile/modules/callback-sensors/`, `mobile/App.js` |
 
 ---
 
-## FAZA 1: BACKEND - RDZEŃ ARCHITEKTURY, BEZPIECZEŃSTWO I AUTORYZACJA
+## 2. Do zrobienia
 
-### Krok 1.1: Konfiguracja Zależności Gradle
-- **Plik**: `backend/build.gradle`
-- Dodanie bibliotek produkcyjnych:
-  - `spring-boot-starter-security` (bezpieczeństwo i filtry)
-  - `spring-boot-starter-validation` (walidacja DTO)
-  - `io.jsonwebtoken:jjwt-api`, `jjwt-impl`, `jjwt-jackson` (obsługa JWT)
-  - `com.bucket4j:bucket4j-core` (ochrona Rate Limiting)
-  - `org.projectlombok:lombok` (wzorce Builder, Gettery, Konstruktory)
-  - `org.springdoc:springdoc-openapi-starter-webmvc-ui` (Swagger UI / OpenAPI)
-  - `com.google.firebase:firebase-admin` (klient Push)
-  - `org.testcontainers:postgresql`, `org.testcontainers:rabbitmq` (testy integracyjne)
+### P0 – najpierw
 
-### Krok 1.2: Architektura Pakietów (Hexagonal / Clean Architecture)
-- Utworzenie struktury pakietów:
-  - `com.callback.backend.common`
-  - `com.callback.backend.config`
-  - `com.callback.backend.domain.model`
-  - `com.callback.backend.domain.repository`
-  - `com.callback.backend.application.dto`
-  - `com.callback.backend.application.service`
-  - `com.callback.backend.application.pipeline`
-  - `com.callback.backend.application.strategy`
-  - `com.callback.backend.infrastructure.persistence`
-  - `com.callback.backend.infrastructure.messaging`
-  - `com.callback.backend.infrastructure.fcm`
-  - `com.callback.backend.infrastructure.web`
+| ID | Zadanie | Dlaczego | Obszar |
+|---|---|---|---|
+| P0-1 | Dokończyć test na telefonie (większość zrobiona 2026-11-30, wyniki w `SPIKE.md`): SMS przy zamkniętej aplikacji **z włączonym Autostartem**, SMS wieloczęściowy, numer zastrzeżony, połączenie wychodzące; po P0-2 – czy odczyt `CallLog` podaje numer i typ (MISSED / REJECTED) | brakuje odpowiedzi, czy SMS-y docierają do zamkniętej aplikacji | mobile |
+| P0-2 | Uprościć prototyp według wyników testu: usunąć RCB (`CellBroadcastProbeReceiver`, `RECEIVE_EMERGENCY_BROADCAST`, klasyfikacja „cellbroadcast”) i odczyt powiadomień (D); **zostawić C** (jedyne źródło działające bez Autostartu); po przejściu B do IDLE odczytać ostatni wpis `CallLog` (numer, typ MISSED / REJECTED / INCOMING / OUTGOING, czas trwania) – to daje też połączenia wychodzące | B nie podaje numeru na MIUI, D zmienia treść SMS-ów, RCB poza zakresem | mobile |
+| P0-3 | Odbiorca zdarzenia brany z tokena, nie z JSON-a | dziś każdy zalogowany może wstrzyknąć wiadomość innemu użytkownikowi | backend |
+| P0-4 | Usunąć domyślny sekret JWT (brak zmiennej = aplikacja nie startuje), `getBytes(UTF_8)` | sekret z repozytorium pozwala podrobić token | backend |
+| P0-5 | Normalizacja numerów do E.164 (libphonenumber) przy zapisie i wyszukiwaniu, ograniczenie `UNIQUE (user_id, phone_number)` (migracja V2) | bez tego kontakty się nie dopasowują i rola nie działa | backend |
+| P0-6 | Model zdarzenia: `eventId`, `type` (SMS / MISSED_CALL / ANSWERED_CALL / OUTGOING_CALL), treść opcjonalna dla połączeń, `occurredAt`; deduplikacja po `eventId` | połączenia nie mają treści, a dziś `rawContent` jest wymagane | backend |
+| P0-7 | Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
+| P0-8 | Dopasowanie słów: całe słowa, `Locale("pl")`, interpunkcja, odmiana / dopasowanie po początku słowa, ignorowanie polskich znaków („pomoz” = „pomóż”, „ł” zamieniane osobno) | „pilne” pasuje do „niepilne”, a „pomoc” nie pasuje do „pomóż” | backend |
 
-### Krok 1.3: Warstwa Bezpieczeństwa (Security Layer)
-- **Wzorce projektowe**: Filter Chain, Strategy, Builder.
-- **Klasa**: `com.callback.backend.config.SecurityConfig`
-  - Metoda `SecurityFilterChain filterChain(HttpSecurity http)`:
-    - Bezstanowa sesja (`SessionCreationPolicy.STATELESS`).
-    - Wyłączenie CSRF dla API REST.
-    - Konfiguracja nagłówków bezpieczeństwa (`HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`).
-    - Autoryzacja endpointów: `/api/v1/auth/**` publiczne, pozostałe wymagają ważnego Bearer Token.
-- **Klasa**: `com.callback.backend.infrastructure.web.filter.JwtAuthenticationFilter`
-  - Metoda: `void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)`
-  - Wyciąganie tokena z nagłówka `Authorization: Bearer <token>`, walidacja podpisu kryptograficznego HMAC-SHA256, wstrzyknięcie tożsamości do `SecurityContextHolder`.
-- **Klasa**: `com.callback.backend.infrastructure.web.filter.RateLimitingFilter`
-  - Wykorzystanie `Bucket4j`.
-  - Ograniczenie żądań na minutę w oparciu o adres IP (dla logowania) lub API Key (dla ingestion). Zwraca kod `429 Too Many Requests`.
-- **Klasa**: `com.callback.backend.common.security.InputSanitizer`
-  - Metoda: `String sanitize(String rawInput)`
-  - Usuwanie niebezpiecznych znaków sterujących i znaczników kodu HTML/JavaScript. Zabezpiecza przed wstrzykiwaniem skryptów i zniekształcaniem zapytań.
+### P1 – rdzeń tematu
 
-### Krok 1.4: Moduł Autoryzacji (Auth Module)
-- **Interfejs**: `com.callback.backend.application.service.AuthService`
-  - `AuthResponse register(RegisterRequest request)`: Hashowanie hasła algorytmem BCrypt (siła 12), utworzenie rekordu użytkownika w transakcji, wygenerowanie pary tokenów (Access + Refresh).
-  - `AuthResponse login(LoginRequest request)`: Walidacja danych uwierzytelniających, ochrona przed timing attacks, generowanie tokenów.
-  - `AuthResponse refreshToken(RefreshTokenRequest request)`: Weryfikacja Refresh Tokena z rotacją (stary zostaje unieważniony).
-- **Klasa**: `com.callback.backend.infrastructure.web.controller.AuthController`
-  - Endpointy: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`.
-  - Ścisła walidacja DTO (`@Valid`, `@Email`, `@Size(min = 8, max = 100)`).
-- **Testy**:
-  - `AuthServiceTest.java`: Testy jednostkowe walidacji haseł i generowania tokenów.
-  - `SecurityIntegrationTest.java`: Test próby dostępu do chronionych zasobów bez tokena oraz z nieprawidłowym podpisem.
+| ID | Zadanie | Dlaczego | Obszar |
+|---|---|---|---|
+| P1-1 | Testy jednostkowe klasyfikacji: scenariusze S1–S8 i przypadki skrajne z READAI §9 | temat wymaga testów poprawności klasyfikacji | backend |
+| P1-2 | Monitor przypomnień: rekord dla CRITICAL/HIGH, interwały i limity jako parametry konfiguracji (robocze: 5 / 30 min, HIGH do 12 h), grupowanie per osoba, endpoint potwierdzenia („Tak” zamyka, „Nie” tylko zapisuje, „Oddzwoniłem”), auto-zamykanie przy połączeniu wychodzącym (także nieodebranym) lub odebranym od tej osoby | rdzeń tematu: „czas od ostatniej interakcji” | backend |
+| P1-3 | RabbitMQ: retry z rosnącym odstępem i DLQ po 3 próbach (`default-requeue-rejected=false`), `ReturnsCallback`, potwierdzenia publikacji bez trzymania blokady po 5 s na każde zdarzenie | dziś błąd FCM zapętla wiadomość w kolejce | backend |
+| P1-4 | Payload Outbox budowany przez `ObjectMapper`; push niesie tylko `messageId` i poziom | dziś push ma zawsze tytuł „Nieznany”; prywatność treści | backend |
+| P1-5 | Rejestracja tokena urządzenia (`POST /api/v1/users/device-token`, tabela `user_devices`) i prawdziwa wysyłka FCM z kanałem zależnym od priorytetu | bez tego push nigdy nie dotrze | backend |
+| P1-6 | Reguły powiadomień: dźwięk, wibracja, omijanie DND per poziom (`notification_rules`) – API i domyślne wartości | temat: „różnicowanie sposobu powiadamiania” | backend |
+| P1-7 | Globalna obsługa wyjątków (400 / 404 / 409 zamiast 500) | czytelne błędy dla aplikacji mobilnej | backend |
+| P1-8 | Refresh tokeny z rotacją, krótki access token | telefon wysyła zdarzenia w tle; 24-godzinny token bez odświeżania to przerwy w działaniu | backend |
+| P1-9 | Aplikacja mobilna – fundamenty: development build, nawigacja, klient API z odświeżaniem tokena, `SecureStore`, logowanie i rejestracja | | mobile |
+| P1-10 | Aplikacja mobilna – przechwytywanie: moduł natywny → lokalny bufor → wysyłka do backendu z ponowieniami | | mobile |
+| P1-11 | Aplikacja mobilna – ekrany: kontakty z rolami, słowa kluczowe z poziomami, ustawienia powiadomień | | mobile |
+| P1-12 | Aplikacja mobilna – powiadomienia: kanały Androida per poziom (dźwięk, wibracja, DND), odbiór FCM, akcje „Tak / Nie / Oddzwoniłem”, lista otwartych przypomnień | | mobile |
+| P1-14 | SMS-y operatora o nieodebranym połączeniu („Numer … dzwonil do Ciebie …”) przychodzą z numerem dzwoniącego jako nadawcą – dołączać SMS do nieodebranego połączenia z tego numeru z ostatnich ~2 min zamiast tworzyć nowe zdarzenie (READAI §9) | bez tego jedno połączenie od babci daje 3 zdarzenia CRITICAL | backend |
+| P1-15 | Aplikacja mobilna – ekran „Czy CallBACK będzie działać?”: sprawdzenie uprawnień, roli Call Screening, Autostartu MIUI i ograniczeń baterii, z przyciskami do ustawień | test pokazał, że bez Autostartu SMS przepada bezpowrotnie | mobile |
+| P1-13 | Lokalny alarm bez internetu (READAI §8.6): lokalna lista numerów CRITICAL, alarm i przypomnienia na telefonie, gdy serwer nie potwierdzi zdarzenia w ~10 s; przekazanie do serwera po powrocie sieci z tym samym `eventId` | system nie może zawieść przy braku sieci | mobile |
 
----
+### P2 – bezpieczeństwo i jakość
 
-## FAZA 2: BACKEND - ZARZĄDZANIE KONTAKTAMI, REGUŁAMI I SŁOWAMI KLUCZOWYMI
+| ID | Zadanie | Obszar |
+|---|---|---|
+| P2-1 | Limit prób (Bucket4j) na logowaniu, rejestracji i przyjmowaniu zdarzeń (429) | backend |
+| P2-2 | Ochrona przed atakiem czasowym przy logowaniu (porównanie z hashem-atrapą dla nieistniejącego konta) | backend |
+| P2-3 | Filtr JWT sprawdza, czy użytkownik istnieje; `userId` w tokenie zamiast dodatkowego zapytania po e-mailu | backend |
+| P2-4 | E-maile normalizowane do małych liter | backend |
+| P2-5 | Nagłówki bezpieczeństwa (HSTS, nosniff, X-Frame-Options), usunąć `permitAll` dla `/error` | backend |
+| P2-6 | Dane dostępowe do `.env` (poza repozytorium), porty bazy i brokera tylko na 127.0.0.1, `show-sql=false`, logi Flyway na INFO | infrastruktura |
+| P2-7 | Treść SMS-a nie trafia do logów (dziś log `FCM DRY-RUN` wypisuje treść) | backend |
+| P2-8 | Testy integracyjne na Testcontainers (PostgreSQL, RabbitMQ) zamiast H2; test „kontroler → baza → broker”, test wyłączenia brokera, test DLQ | backend |
+| P2-9 | `Dockerfile` backendu i usługa w `docker-compose.yml` | infrastruktura |
+| P2-10 | Testy wydajności w Docker Compose (przepustowość, czas od zdarzenia do pusha) | testy |
 
-### Krok 2.1: Moduł Kontaktów (Contact Management)
-- **Wzorce**: Repository Pattern, Builder Pattern, DTO Pattern.
-- **Klasa encji**: `com.callback.backend.infrastructure.persistence.entity.ContactEntity`
-  - Pola: `id (UUID)`, `user (UserEntity)`, `name (String)`, `phoneNumber (String)`, `email (String)`, `priorityRole (PriorityRole ENUM: VIP, FAMILY, MANAGEMENT, CLIENT, STANDARD)`.
-- **Repozytorium**: `com.callback.backend.infrastructure.persistence.repository.ContactJpaRepository`
-  - `Optional<ContactEntity> findByUserIdAndPhoneNumber(UUID userId, String phoneNumber)`
-  - `Page<ContactEntity> findAllByUserId(UUID userId, Pageable pageable)`
-  - `boolean existsByUserIdAndPhoneNumber(UUID userId, String phoneNumber)`
-- **Klasa serwisu**: `com.callback.backend.application.service.ContactService`
-  - `ContactResponse createContact(UUID userId, CreateContactRequest req)`
-  - `ContactResponse updateContact(UUID userId, UUID contactId, UpdateContactRequest req)`
-  - `void deleteContact(UUID userId, UUID contactId)`
-  - `Page<ContactResponse> getContacts(UUID userId, Pageable pageable)`
-- **Kontroler**: `com.callback.backend.infrastructure.web.controller.ContactController`
-  - Bezpieczne pobieranie `userId` wyłącznie z kontekstu zalogowanego użytkownika (`@AuthenticationPrincipal`).
+### P3 – porządki i dokumentacja
 
-### Krok 2.2: Moduł Słów Kluczowych Alarmowych (Emergency Keywords)
-- **Wzorce**: Specification Pattern, Strategy Pattern.
-- **Klasa encji**: `EmergencyKeywordEntity`
-  - Pola: `id`, `user`, `keyword`, `weight (1..100)`, `isRegex (boolean)`, `isActive (boolean)`.
-- **Klasa serwisu**: `com.callback.backend.application.service.EmergencyKeywordService`
-  - `KeywordResponse addKeyword(UUID userId, CreateKeywordRequest req)`: Walidacja bezpieczeństwa wyrażeń regularnych (ochrona przed ReDoS).
-  - `List<KeywordResponse> getUserKeywords(UUID userId)`
-  - `void toggleKeyword(UUID userId, UUID keywordId, boolean active)`
-  - `void deleteKeyword(UUID userId, UUID keywordId)`
-
-### Krok 2.3: Moduł Reguł Powiadomień (Notification Rules)
-- **Klasa serwisu**: `com.callback.backend.application.service.NotificationRuleService`
-  - Konfiguracja przypisań: priorytet komunikatu -> kanał dźwiękowy, wzorzec wibracji, flaga `overrideDnd` (omijanie wyciszenia telefonu).
+| ID | Zadanie | Obszar |
+|---|---|---|
+| P3-1 | Ujednolicić REST: `POST/GET /api/v1/keywords` zamiast `/create` i `/get`; usunąć testowy `HealthController` | backend |
+| P3-2 | Ujednolicić limity i nazwy w DTO, encjach, bazie i `docs/API.md` (imię 150, telefon 30, pole `keyword`) | backend, docs |
+| P3-3 | Decyzja w sprawie `is_regex` i `is_active`: usunąć regex (i problem ReDoS) albo zaimplementować; przełączanie aktywności słowa | backend |
+| P3-4 | Usunąć zakomentowany kod i komentarze typu „tu była luka”; użyć albo usunąć `UserPrincipal` | backend |
+| P3-5 | `.gitattributes` z jednolitymi końcami linii | repo |
+| P3-6 | Diagramy UML: C4 (kontenery), sekwencja przyjęcia zdarzenia, sekwencja przypomnień; aktualizacja ERD i przypadków użycia | docs |
+| P3-7 | README: instrukcja uruchomienia całości (Docker, Gradle, Expo / APK), zmienne środowiskowe, linki do dokumentów | docs |
+| P3-8 | `TimeWindowStrategy` (np. godziny nocne) – opcjonalnie, jeśli zostanie czas | backend |
+| P3-9 | Usunąć `backend/HELP.md` (szablon ze Spring Initializr) | repo |
 
 ---
 
-## FAZA 3: BACKEND - SILNIK TRIAGE, PRIORYTETYZACJI I ŁAŃCUCH PRZETWARZANIA
+## 3. Proponowana kolejność
 
-### Krok 3.1: Łańcuch Odpowiedzialności (Chain of Responsibility) dla Ingestion
-- **Wzorzec projektowy**: Chain of Responsibility.
-- **Klasa kontekstu**: `com.callback.backend.application.pipeline.MessageProcessingContext`
-  - Przechowuje stan w trakcie przetwarzania: `rawPayload`, `sanitizedContent`, `senderIdentifier`, `recipientUserId`, `matchedContact`, `matchedKeywords`, `priorityScore`, `finalPriorityLevel`.
-- **Interfejs**: `com.callback.backend.application.pipeline.IngestionPipelineStep`
-  - `void process(MessageProcessingContext context)`
-  - `int getOrder()`
-- **Kroki potoku**:
-  1. `10_SanitizationStep`: Oczyszczenie tekstu przez `InputSanitizer`.
-  2. `20_ContactLookupStep`: Wyszukanie nadawcy w bazie kontaktów użytkownika; przypisanie roli.
-  3. `30_KeywordAnalysisStep`: Analiza treści pod kątem aktywnych słów kluczowych; sumowanie wag.
-  4. `40_PriorityCalculationStep`: Zastosowanie silnika strategii priorytetyzacji.
-  5. `50_OutboxPersistenceStep`: Zapis komunikatu do `incoming_messages` oraz zdarzenia do `outbox_events` w jednej transakcji ACID (`@Transactional`).
-- **Orkiestrator**: `com.callback.backend.application.pipeline.MessageIngestionPipeline`
-  - Metoda: `IngestionResult execute(IncomingMessageCommand command)`
-  - Uruchamia sekwencyjnie zarejestrowane kroki w kontrolowanym bloku `try-catch` z audytem błędów.
+Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie trzeba było przerabiać wcześniejszej pracy.
 
-### Krok 3.2: Silnik Oceny Priorytetów (Strategy Pattern)
-- **Wzorzec projektowy**: Strategy Pattern.
-- **Interfejs**: `com.callback.backend.application.strategy.PriorityEvaluationStrategy`
-  - `int calculateScore(MessageProcessingContext context)`
-- **Implementacje**:
-  - `KeywordMatchStrategy`: Sprawdza trafienia słów kluczowych; dodaje punkty wg zdefiniowanych wag.
-  - `ContactRoleStrategy`: Przypisuje punkty bazowe: `VIP` (50 pkt), `MANAGEMENT` (40 pkt), `FAMILY` (45 pkt), `CLIENT` (25 pkt), `STANDARD` (10 pkt), `UNKNOWN` (5 pkt).
-  - `TimeWindowStrategy`: Modyfikuje punkty w oparciu o godzinę (np. godziny nocne lub dyżury).
-- **Klasa wyliczająca**: `com.callback.backend.application.strategy.PriorityEvaluator`
-  - Oblicza łączną punktację i mapuje na typ wyliczeniowy `PriorityLevel`:
-    - `CRITICAL` (>= 80 punktów)
-    - `HIGH` (50 - 79 punktów)
-    - `MEDIUM` (25 - 49 punktów)
-    - `LOW` (< 25 punktów)
+| Etap | Zawartość | Uwagi |
+|---|---|---|
+| 0. Porządek w repo | decyzja w sprawie `mobile/`: to osobne repozytorium git w środku projektu, a prototyp modułu natywnego nie jest w nim zacommitowany; commit reorganizacji dokumentów | faza 4 zacommitowana jako `b1abe30` |
+| 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
+| 2. Krytyczne bezpieczeństwo | P0-3, P0-4, P1-7 | małe zmiany, duży zysk |
+| 3. Model danych v2 | P0-5, P0-6 (migracja V2: E.164, UNIQUE, typ zdarzenia, role, poziomy słów, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
+| 4. Silnik klasyfikacji | P0-7, P0-8, P1-1 | testy S1–S8 od razu, to materiał do rozdziału z weryfikacją |
+| 5. Przypomnienia | P1-2, P1-14 | serce tematu |
+| 6. Kolejki i push | P1-3, P1-4, P1-5, P1-6, P2-7 | |
+| 7. Domknięcie uwierzytelniania | P1-8, P2-1 – P2-5 | przed aplikacją mobilną, bo ona korzysta z refresh tokenów |
+| 8. Aplikacja mobilna | P1-9 – P1-13, P1-15 | P1-13 po P1-10 i P1-12 |
+| 9. Środowisko i testy systemowe | P2-6, P2-8, P2-9, P2-10 | wyniki do rozdziału z testami |
+| 10. Dokumentacja i porządki | P3-1, P3-3 – P3-9 | |
 
 ---
 
-## FAZA 4: BACKEND - KOLEJKOWANIE (RABBITMQ), OUTBOX PATTERN I INTEGRACJA FCM
+## 4. Poza zakresem (decyzje)
 
-### Krok 4.1: Konfiguracja RabbitMQ i Niezawodne Kolejkowanie
-- **Wzorce**: Transactional Outbox Pattern, Dead Letter Exchange (DLX).
-- **Klasa**: `com.callback.backend.config.RabbitMQConfig`
-  - **Exchange główny**: `callback.direct.exchange` (Direct).
-  - **Exchange awaryjny**: `callback.dlx.exchange` (Fanout / Direct DLX).
-  - **Kolejki**:
-    - `callback.queue.critical` (routing: `priority.critical`, dead-letter przekierowuje do DLX).
-    - `callback.queue.high` (routing: `priority.high`).
-    - `callback.queue.standard` (routing: `priority.standard`).
-    - `callback.queue.dlq` (kolejka odrzuconych wiadomości po wyczerpaniu limitu ponowień).
-  - **Serializacja**: `Jackson2JsonMessageConverter` dla bezpiecznego formatu JSON.
-- **Klasa**: `com.callback.backend.infrastructure.messaging.OutboxEventPublisher`
-  - Cykliczny harmonogram (`@Scheduled(fixedDelay = 500)`).
-  - Pobieranie nieprzetworzonych zdarzeń z blokadą `FOR UPDATE SKIP LOCKED`.
-  - Publikacja wiadomości do brokera AMQP z potwierdzeniem (Publisher Confirms).
-  - Oznaczenie jako `processed = true`.
-
-### Krok 4.2: Konsument Zdarzeń i Klient FCM (Firebase Cloud Messaging)
-- **Wzorce**: Factory Pattern (tworzenie dedykowanych payloadów na platformy Android / iOS), Adapter Pattern.
-- **Klasa**: `com.callback.backend.infrastructure.fcm.FcmMessageFactory`
-  - Metoda: `Message createFcmMessage(NotificationTask task)`
-  - Konfiguracja dla kanału krytycznego (Android: `high_priority`, custom sound, bypass DND; iOS: APNs critical alert payload).
-- **Klasa**: `com.callback.backend.infrastructure.messaging.NotificationConsumer`
-  - Obsługa wiadomości z kolejek:
-    - Odbiór zadania wysyłki.
-    - Wywołanie `FcmPushService`.
-    - Ręczne potwierdzenie `channel.basicAck()` po udanej wysyłce.
-    - W razie błędu sieciowego: ponowienie z mechanizmem retry i backoff; po 3 nieudanych próbach przekierowanie do `DLQ`.
-
-### Krok 4.3: Monitor Czasu Interakcji i SLA (Callback SLA Monitor)
-- **Zadanie**: Pilnowanie czasu reakcji na komunikaty krytyczne.
-- **Klasa**: `com.callback.backend.application.service.SlaMonitoringService`
-  - Rejestracja rekordu w tabeli `interaction_sla_records` dla każdego komunikatu `CRITICAL` lub `HIGH` z terminem (np. czas + 15 min).
-  - Endpoint potwierdzenia: `POST /api/v1/interactions/{messageId}/acknowledge` – wywoływany przez aplikację mobilną po kontakcie.
-  - Cykliczne sprawdzanie: `@Scheduled(fixedRate = 30000) void checkOverdueRecords()`. W przypadku przekroczenia terminu publikowane jest zdarzenie eskalacji `CallbackOverdueAlert` na kolejkę krytyczną.
+| Co | Dlaczego | Data |
+|---|---|---|
+| Alerty RCB / Cell Broadcast | „Wiadomość zagrożeniowa” to SMS ze słowem alarmowym; Android i tak nie udostępnia alertów zwykłym aplikacjom | 2026-11-30 |
+| Przypomnienia „nie kontaktowaliście się od N dni” | „Czas od ostatniej interakcji” = brak reakcji na konkretne zdarzenie | 2026-11-30 |
+| iOS | brak dostępu do SMS-ów i połączeń | 2026-11-29 |
+| Google Play | zasady sklepu nie dopuszczają uprawnień SMS i rejestru połączeń w takiej aplikacji; instalacja z APK | 2026-11-29 |
+| Architektura heksagonalna | projekt ma architekturę warstwową i tak go opisujemy | 2026-11-29 |
 
 ---
 
-## FAZA 5: FRONTEND MOBILNY - FUNDAMENTY I AUTORYZACJA (REACT NATIVE / EXPO 57)
+## 5. Dziennik zmian
 
-### Krok 5.1: Przygotowanie Projektu i Zależności
-- **Katalog**: `mobile/`
-- Instalacja wymaganych pakietów:
-  - `expo-notifications` (obsługa Push i powiadomień lokalnych)
-  - `expo-secure-store` (bezpieczne przechowywanie tokenów JWT w Keystore/Keychain)
-  - `expo-haptics` (haptyka wibracji)
-  - `@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`
-  - `zustand` (zarządzanie stanem)
-  - `axios` (klient API)
-  - `lucide-react-native` (wektorowe ikony interfejsu)
-
-### Krok 5.2: Bezpieczny Klient HTTP i Zarządzanie Sesją
-- **Plik**: `mobile/src/api/client.ts`
-  - Automatyczne dołączanie nagłówka `Authorization: Bearer <accessToken>`.
-  - Interceptor odpowiedzi: przechwytywanie błędu 401 Unauthorized, wykonanie cichego odświeżenia tokena przez endpoint `/auth/refresh` i ponowienie zapytania.
-  - W przypadku trwałego błędu: bezpieczne wyczyszczenie pamięci `SecureStore` i przekierowanie do logowania.
-- **Plik**: `mobile/src/store/useAuthStore.ts`
-  - Stan: `user`, `isAuthenticated`, `isLoading`.
-  - Akcje: `login(email, password)`, `register(email, password)`, `logout()`.
-
----
-
-## FAZA 6: FRONTEND MOBILNY - EKRANY BIZNESOWE I DOŚWIADCZENIE UŻYTKOWNIKA
-
-### Krok 6.1: Dashboard Aktywnych Alertów i Monitora SLA
-- **Ekran**: `ActiveAlertsScreen.tsx`
-  - Lista bieżących zgłoszeń wymagających oddzwonienia.
-  - Komponent `SlaTimer.tsx`: licznik odliczający czas do upływu SLA z kolorystyką zależną od pozostałego czasu (zielony -> żółty -> pulsujący karmazyn).
-  - Przyciski szybkiej reakcji:
-    - *Oddzwoń*: automatyczne otwarcie dialera telefonu z numerem nadawcy.
-    - *Potwierdź kontakt*: wywołanie `/acknowledge` i zatrzymanie licznika.
-    - *Odłóż*: prolongata o określony interwał (np. 15 min).
-
-### Krok 6.2: Ekran Zarządzania Kontaktami i Priorytetami
-- **Ekran**: `ContactsScreen.tsx`
-  - Wyszukiwarka kontaktów, grupowanie wg ról (`VIP`, `FAMILY`, `MANAGEMENT`, itd.).
-  - Modal edycji kontaktu: przypisanie roli, dedykowanego priorytetu i notatek.
-
-### Krok 6.3: Ekran Konfiguracji Słów Kluczowych Alarmowych
-- **Ekran**: `KeywordsConfigScreen.tsx`
-  - Lista słów kluczowych z wagami punktowymi.
-  - Możliwość testowania wykrywania słów w symulatorze wiadomości bezpośrednio na urządzeniu.
-
-### Krok 6.4: Ekran Ustawień Powiadomień i Obejścia Trybu Wyciszenia
-- **Ekran**: `NotificationSettingsScreen.tsx`
-  - Przypisywanie profili dźwiękowych i haptycznych do poziomów priorytetu.
-  - Konfiguracja uprawnień "Critical Alerts" (iOS) oraz kanałów powiadomień o wysokim priorytecie (Android).
-
----
-
-## FAZA 7: FRONTEND MOBILNY - ODBIÓR POWIADOMIEŃ PUSH I TŁO
-
-### Krok 7.1: Rejestracja Urządzenia w FCM
-- **Hook**: `mobile/src/hooks/usePushNotifications.ts`
-  - Prośba o uprawnienia do powiadomień.
-  - Pobranie unikalnego tokena FCM (`Notifications.getDevicePushTokenAsync()`).
-  - Przesłanie tokena do backendu (`POST /api/v1/users/device-token`) i powiązanie z kontem.
-
-### Krok 7.2: Reakcja na Przychodzące Powiadomienia
-- Konfiguracja listenerów:
-  - `addNotificationReceivedListener`: Odbiór w trakcie działania aplikacji (wyświetlenie banera in-app i uruchomienie wibracji).
-  - `addNotificationResponseReceivedListener`: Reakcja na kliknięcie w powiadomienie (przejście bezpośrednio do detali danego alertu w dashboardzie).
-
----
-
-## FAZA 8: TESTY AUTOMATYCZNE, AUDYT BEZPIECZEŃSTWA, DIAGRAMY I DOKUMENTACJA
-
-### Krok 8.1: Zestaw Testów Automatycznych
-- **Testy jednostkowe (JUnit 5 + Mockito)**:
-  - `InputSanitizerTest`: weryfikacja usuwania tagów `<script>`, cudzysłowów i złośliwych sekwencji.
-  - `PriorityEvaluationStrategyTest`: testy poprawności kalkulacji punktowej we wszystkich gałęziach logicznych.
-  - `MessageIngestionPipelineTest`: izolowane testy każdego kroku potoku przetwarzania.
-- **Testy integracyjne (Testcontainers)**:
-  - `IngestionFlowIntegrationTest`: uruchomienie kontenerów PostgreSQL i RabbitMQ, weryfikacja przejścia wiadomości od kontrolera przez bazę danych aż do brokera.
-  - `RateLimitingIntegrationTest`: weryfikacja zablokowania kolejnych żądań po przekroczeniu limitu.
-- **Testy komponentów mobilnych (Jest + Testing Library)**:
-  - Test zachowania komponentu `SlaTimer` przy upływie czasu.
-  - Test poprawnego formatowania numerów telefonów w `AddEditContactScreen`.
-
-### Krok 8.2: Diagramy Systemowe
-- **Pliki diagramów**:
-  - `uml/c4_architecture.puml`: Architektura systemu na poziomie kontenerów C4.
-  - `uml/sequence_ingestion.puml`: Przebieg komunikacji od odebrania wiadomości do wystawienia notyfikacji FCM.
-  - `uml/sequence_sla_monitoring.puml`: Przebieg monitorowania SLA i procedury eskalacji powiadomienia.
-
-### Krok 8.3: Audyt Bezpieczeństwa (OWASP Compliance)
-- Weryfikacja odporności na SQL Injection (analiza kodu pod kątem dynamicznego SQL).
-- Weryfikacja bezpieczeństwa nagłówków HTTP i konfiguracji CORS.
-- Sprawdzenie odporności na ataki typu ReDoS w module słów kluczowych.
-
-### Krok 8.4: Aktualizacja Dokumentacji (`README.md`)
-- Aktualizacja głównego pliku `README.md` o:
-  - Pełen opis funkcjonalny systemu.
-  - Instrukcję uruchomienia środowiska deweloperskiego (Docker, Gradle, Expo).
-  - Dokumentację zmiennych środowiskowych.
-  - Adresy interfejsów diagnostycznych (Swagger UI: `http://localhost:8080/swagger-ui.html`, RabbitMQ Management: `http://localhost:15672`).
+| Data | Zmiana |
+|---|---|
+| 2026-11-30 | Test prototypu na Redmi Note 7 (Android 10, MIUI), wyniki w `SPIKE.md`. SMS: źródło A działa na wierzchu i w tle; przy zamkniętej aplikacji bez Autostartu SMS przepada. Połączenia: B daje stan bez numeru, C daje numer i działa nawet przy zabitym procesie. Zmieniono P0-1 i P0-2; dodano P1-14 (SMS-y operatora) i P1-15 (ekran kontroli ustawień). Do pakietu `mobile` doszły `typescript` i `@types/react` (wymagane przez Metro). |
+| 2026-11-30 | Decyzje: polskie znaki w słowach kluczowych są ignorowane (READAI §7.3, P0-8); rola NONE tymczasowo = 0 pkt, słowa kluczowe działają (READAI §7.2, do powrotu w §13.1, P0-7). |
+| 2026-11-30 | Decyzja: lokalny alarm bez internetu dla kontaktów CRITICAL (READAI §8.6). Zadanie przeniesione z P2-11 do P1-13. |
+| 2026-11-30 | READAI: wpisano odpowiedzi na pytania (role NONE–CRITICAL i nowa kalibracja punktów, „Nie” przy SMS-ie, połączenia wychodzące, interwały jako parametry). Otwarte: polskie znaki, znaczenie NONE, lokalny alarm bez internetu. Zaktualizowano P0-7 i P1-2. |
+| 2026-11-30 | Nowa struktura roadmapy (zrobione / do zrobienia z priorytetami / kolejność). Dodano READAI.md. Dokumenty pomocnicze przeniesione do `docs/`. |
+| 2026-11-30 | Prototyp modułu natywnego Android (`mobile/modules/callback-sensors`) – kompiluje się do APK; test na telefonie czeka na kartę SIM. |
+| 2026-11-29 | Przegląd kodu backendu (`docs/przeglad-kodu-2026-11-29.md`). |
