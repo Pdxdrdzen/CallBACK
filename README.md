@@ -8,6 +8,7 @@ CallBACK to system inteligentnej segregacji (triage) wiadomości przychodzących
 |---|---|
 | [READAI.md](READAI.md) | jak system ma działać: problem, scenariusze, priorytety, przypomnienia, przypadki skrajne |
 | [ROADMAP.md](ROADMAP.md) | stan projektu: co zrobione, co do zrobienia (priorytety), kolejność, dziennik zmian |
+| [docs/NOTATKI-IMPLEMENTACYJNE.md](docs/NOTATKI-IMPLEMENTACYJNE.md) | problemy i rozwiązania, decyzje projektowe, ważne fragmenty kodu – materiał do pracy inżynierskiej |
 | [docs/API.md](docs/API.md) | endpointy REST i przykładowe żądania |
 | [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) | opis pakietów i klas backendu |
 | [docs/przeglad-kodu-2026-11-29.md](docs/przeglad-kodu-2026-11-29.md) | przegląd kodu: bezpieczeństwo, błędy logiki, rozbieżności |

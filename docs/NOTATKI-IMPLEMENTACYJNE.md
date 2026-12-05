@@ -1,0 +1,118 @@
+# Notatki implementacyjne – materiał do pracy inżynierskiej
+
+Zbiór rzeczy, które warto opisać w pracy: napotkane problemy i ich rozwiązania, decyzje projektowe z uzasadnieniem, najważniejsze fragmenty kodu. Dopisywane na bieżąco, najnowsze na górze w każdej sekcji.
+
+Różnica względem innych dokumentów:
+- [READAI.md](../READAI.md) – **jak system ma działać** (wymagania),
+- [ROADMAP.md](../ROADMAP.md) – **co zrobione i co dalej** (stan),
+- ten plik – **co po drodze było trudne, dlaczego coś zrobiono tak, a nie inaczej** (materiał do rozdziałów o implementacji, problemach i weryfikacji).
+
+Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany rozdział lub sposób użycia).
+
+---
+
+## 1. Problemy i rozwiązania
+
+### 1.1. MIUI gubi SMS-y, gdy aplikacja jest zamknięta (2026-11-30)
+
+- **Kontekst:** test prototypu na Xiaomi Redmi Note 7 (Android 10, MIUI). Aplikacja zamknięta przez przesunięcie na liście ostatnich aplikacji.
+- **Problem:** system zabija proces (`SwipeUpClean`), a przy kolejnym SMS-ie odmawia uruchomienia odbiornika: `Unable to launch app … for broadcast SMS_RECEIVED: process is not permitted to auto start`. SMS **przepada bezpowrotnie** – broadcast nie jest kolejkowany na później.
+- **Obserwacja kontrastowa:** połączenie przychodzące w tej samej sytuacji **zostało wykryte**, bo system telefonii sam wiąże usługę `CallScreeningService` (rola „aplikacja do filtrowania połączeń”) i uruchamia przy tym proces aplikacji, omijając blokadę Autostartu.
+- **Rozwiązanie (planowane):** ekran w aplikacji sprawdzający uprawnienia, rolę Call Screening, Autostart i ograniczenia baterii, z przyciskami do ustawień (ROADMAP P1-15). Rola Call Screening zostaje w projekcie jako najbardziej niezawodne źródło połączeń. Do sprawdzenia: zachowanie z włączonym Autostartem (P0-1).
+- **Do pracy:** rozdział o ograniczeniach platformy Android i nakładek producentów. Dobry przykład, że „zgodne z dokumentacją Androida” ≠ „działa na telefonie użytkownika”. Logi w `mobile/modules/callback-sensors/SPIKE.md`.
+
+### 1.2. Operator wysyła SMS-y „podszyte” pod numer dzwoniącego (2026-11-30)
+
+- **Kontekst:** test nieodebranego połączenia z dzwonieniem do przekroczenia czasu (~30 s).
+- **Problem:** w trakcie dzwonienia przyszły 2 SMS-y od usługi poczty głosowej operatora z **numerem dzwoniącego jako nadawcą**: „Numer … dzwonil do Ciebie … ale nie nagral wiadomosci”. System uznałby je za SMS-y od tej osoby – jedno nieodebrane połączenie od kontaktu CRITICAL dałoby 3 alarmy.
+- **Rozwiązanie (planowane):** SMS od numeru, który w ciągu ~2 minut miał nieodebrane połączenie, jest dołączany do tego połączenia zamiast tworzyć nowe zdarzenie (READAI §9, ROADMAP P1-14).
+- **Do pracy:** przypadek skrajny wykryty dopiero testem na prawdziwym urządzeniu i u prawdziwego operatora – argument za testami terenowymi.
+
+### 1.3. Stan połączenia bez numeru dzwoniącego (2026-11-30)
+
+- **Kontekst:** broadcast `PHONE_STATE` z uprawnieniami `READ_PHONE_STATE` i `READ_CALL_LOG`.
+- **Problem:** dokumentacja Androida obiecuje numer w `EXTRA_INCOMING_NUMBER`, gdy aplikacja ma `READ_CALL_LOG`. Na testowanym telefonie numer **nigdy nie przyszedł**; system odrzucał drugi broadcast (`Permission Denial … requires READ_PRIVILEGED_PHONE_STATE`). Z kolei `CallScreeningService` podaje numer, ale nie wie, jak połączenie się skończyło. Odrzucone i nieodebrane połączenie dają te same stany (RINGING → IDLE).
+- **Rozwiązanie (planowane, P0-2):** po przejściu do IDLE odczytać ostatni wpis rejestru połączeń (`CallLog`): numer, typ (MISSED / REJECTED / INCOMING / OUTGOING), czas trwania. Jedno źródło daje też połączenia wychodzące, potrzebne do automatycznego zamykania przypomnień.
+- **Do pracy:** porównanie źródeł zdarzeń (tabela A/B/C/D w `SPIKE.md`) – uzasadnienie wyboru architektury modułu natywnego.
+
+### 1.4. Numery w różnych formatach (2026-11-30)
+
+- **Problem:** to samo połączenie/SMS z tego samego numeru: źródło SMS podaje `+48732…`, Call Screening podaje `732…` (bez prefiksu).
+- **Rozwiązanie (planowane, P0-5):** normalizacja do E.164 (biblioteka libphonenumber) przy zapisie kontaktu i przy dopasowaniu zdarzenia.
+
+### 1.5. Odczyt powiadomień zmienia treść SMS-a (2026-11-30)
+
+- **Problem:** `NotificationListenerService` przy kilku SMS-ach od jednej osoby podaje treść „2 wiadomości | …” (grupowanie MIUI). Słowa kluczowe byłyby wyszukiwane w zmienionym tekście. Po zabiciu procesu przestaje działać.
+- **Rozwiązanie:** to źródło zostanie usunięte (P0-2); SMS-y tylko z broadcastu `SMS_RECEIVED`.
+
+### 1.6. Gradle na Windowsie: „Unable to establish loopback connection” (2026-11-30)
+
+- **Problem:** budowa APK przerywana błędem `UnixDomainSockets.connect: Invalid argument`. JDK 21 na Windowsie używa gniazd Unix-domain w katalogu tymczasowym; ścieżka do niego była za długa / nieobsługiwana w środowisku uruchomieniowym.
+- **Rozwiązanie:** wskazać krótki katalog dla gniazd: `$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Users\<user>\gtmp"`, plus `JAVA_HOME` na JDK 21 i `ANDROID_HOME` na SDK.
+- **Do pracy:** sekcja o środowisku deweloperskim (krótko).
+
+### 1.7. MIUI blokuje instalację przez USB (2026-11-30)
+
+- **Problem:** `adb install` kończy się `INSTALL_FAILED_USER_RESTRICTED`. Telefon wcześniej niewidoczny w `adb`, bo był w trybie MTP bez debugowania USB.
+- **Rozwiązanie:** włączyć debugowanie USB; w MIUI dodatkowo „Instalacja przez USB”, która wymaga **karty SIM** i konta Mi. Po włożeniu karty instalacja przeszła.
+- **Do pracy:** wymagania środowiska testowego.
+
+### 1.8. Metro nie startuje bez TypeScriptu (2026-11-30)
+
+- **Problem:** `npx expo start` kończy się błędem o brakującym TypeScripcie, bo moduł natywny ma plik `index.ts`.
+- **Rozwiązanie:** `typescript` i `@types/react` jako zależności deweloperskie; Expo samo wygenerowało `tsconfig.json`. Wersja debug aplikacji pobiera JS z Metro – przez USB wymaga `adb reverse tcp:8081 tcp:8081`.
+
+### 1.9. Błędne odczytanie wymagań: „wiadomości zagrożeniowe” (2026-11-30)
+
+- **Problem:** „wiadomości zagrożeniowe” z tematu zostały początkowo zinterpretowane jako alerty RCB (Cell Broadcast). Prototyp dostał nawet próbę odbioru tych alertów.
+- **Rozwiązanie:** doprecyzowanie z autorem: to zwykłe SMS-y zawierające słowa alarmowe zdefiniowane przez użytkownika. RCB trafiło do „poza zakresem” (ROADMAP §4); Android i tak nie udostępnia tych alertów zwykłym aplikacjom. Od tego czasu wymagania są spisane w READAI.md i każda większa zmiana jest z nim porównywana.
+- **Do pracy:** rozdział o analizie wymagań – warto pokazać, że doprecyzowanie pojęć z tematu zmieniło architekturę.
+
+---
+
+## 2. Decyzje projektowe
+
+### 2.1. Punktacja: rola kontaktu + najsilniejsze słowo kluczowe (2026-11-30)
+
+- Role NONE / LOW / MEDIUM / HIGH / CRITICAL = 0 / 10 / 25 / 50 / 80 pkt, progi poziomów 25 / 50 / 80. **Rola = poziom zwykłej wiadomości od tej osoby**, co czyni konfigurację intuicyjną dla użytkownika.
+- Słowa kluczowe: poziomy 25 / 40 / 55 i **liczy się tylko najsilniejsze dopasowane słowo**. Przy sumowaniu „pilne pilne pomocy” od obcej osoby przebiłoby wiadomość od babci.
+- Weryfikacja scenariuszami S1–S8 (READAI §3, §7.2), np. rodzice (25) + „POMOCY” (55) = 80 → CRITICAL; słabo znany (10) + „POMOCY” = 65 → HIGH.
+- Rola NONE ma znaczenie tymczasowe (READAI §13.1).
+- **Do pracy:** rozdział o algorytmie priorytetyzacji; tabela scenariuszy jako przypadki testowe.
+
+### 2.2. Słowa kluczowe ignorują polskie znaki (2026-11-30)
+
+- „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
+- Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
+
+### 2.3. Lokalny alarm bez internetu (2026-11-30)
+
+- SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
+- Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
+
+### 2.4. Sekret JWT bez wartości domyślnej, fail-fast (2026-12-05, P0-4)
+
+- Wcześniej sekret miał wartość domyślną w kodzie – każdy z dostępem do repozytorium mógł podrobić token dowolnego użytkownika.
+- Teraz sekret tylko ze zmiennej `JWT_SECRET`; brak albo mniej niż 32 bajty (wymóg HS256) = aplikacja **nie startuje** z czytelnym komunikatem. Lepszy błąd przy starcie niż działanie z kluczem znanym publicznie.
+- Długość liczona w bajtach UTF-8, nie w znakach (`"ż".repeat(16)` = 32 B). Klucz budowany raz w konstruktorze.
+- `isTokenValid` łapie tylko `JwtException` i `IllegalArgumentException` – inne błędy nie są maskowane jako „token nieważny”.
+- Testy: `JwtServiceTest` (7 przypadków).
+
+### 2.5. Organizacja repozytorium (2026-12-05)
+
+- Aplikacja mobilna była osobnym repozytorium git zagnieżdżonym w projekcie (wskaźnik gitlink bez `.gitmodules`) – zmiany w niej nie trafiały do głównego repo. Połączono: `mobile/` jest zwykłym folderem.
+- Zasada pracy: jedno zadanie = jeden branch + PR.
+
+---
+
+## 3. Najważniejsze fragmenty kodu
+
+| Fragment | Plik | Dlaczego ważny |
+|---|---|---|
+| Potok przetwarzania (Chain of Responsibility) | `backend/…/application/pipeline/` | kroki sortowane po `getOrder()`: sanityzacja → kontakt → słowa → punktacja → zapis; łatwo dodać krok |
+| Ocena priorytetu (Strategy) | `backend/…/application/strategy/` | strategie sumowane w `PriorityEvaluator`; reguły punktacji wymienne bez zmiany potoku |
+| Transactional Outbox + `FOR UPDATE SKIP LOCKED` | `pipeline/step/OutboxPersistenceStep.java`, `OutboxEventJpaRepository` | wiadomość i zdarzenie w jednej transakcji; bezpieczne pobieranie przy wielu instancjach |
+| Sekret JWT | `backend/…/infrastructure/security/JwtService.java` | patrz 2.4 |
+| Moduł natywny Expo | `mobile/modules/callback-sensors/` | Kotlin DSL Expo Modules (`Name`, `Events`, `Function`), autolinking lokalnego modułu, zdarzenia do JS przez `sendEvent` |
+| Wykrywanie połączeń bez działającej aplikacji | `CallbackScreeningService.kt` | rola Call Screening – system sam uruchamia aplikację; przepuszcza połączenie bez zmian |
+| Odbiór SMS-ów | `SmsReceiver.kt` | sklejanie części wiadomości wieloczęściowej po nadawcy |

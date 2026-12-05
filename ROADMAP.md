@@ -1,6 +1,6 @@
 # CallBACK – Roadmapa
 
-Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
+Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Problemy, decyzje i ważny kod trafiają dodatkowo do [docs/NOTATKI-IMPLEMENTACYJNE.md](docs/NOTATKI-IMPLEMENTACYJNE.md). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
 
 **Stan na:** 2026-12-05
 **Zasada pracy:** jedno zadanie = jeden branch od `main` (np. `callBACK-p0-4-sekret-jwt`), potem commit, push i PR.
@@ -170,6 +170,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-05 | Nowy dokument `docs/NOTATKI-IMPLEMENTACYJNE.md` (materiał do pracy): problemy z testu na telefonie, środowiska i wymagań, decyzje projektowe, ważne fragmenty kodu. Uzupełniany przy każdym zadaniu. |
 | 2026-12-05 | F0 / etap 0 zrobione: usunięto zagnieżdżone repo `mobile/.git` (jeden commit startowy create-expo-app, bez zdalnego repo), `mobile/` śledzone w głównym repo razem z prototypem `callback-sensors` i wynikami testu w `SPIKE.md`. |
 | 2026-12-05 | Decyzja: wstępny frontend przed resztą backendu (sekcja 3.1, kroki F0–F4). Punkt powrotu do backendu: etap 2, P0-3, po scaleniu branchy z potokiem i RabbitMQ. `mobile/` będzie częścią głównego repo (etap 0 = F0). |
 | 2026-12-05 | P0-4 zrobione (branch `callBACK-p0-4-sekret-jwt`): sekret JWT tylko z `JWT_SECRET`, walidacja długości przy starcie, `UTF_8`, wąski `catch` w `isTokenValid`, `JwtServiceTest` (7 testów). Instrukcja w README §1.5. Nowa zasada: jedno zadanie = jeden branch + PR. |
