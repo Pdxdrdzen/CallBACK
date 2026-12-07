@@ -17,7 +17,7 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 - **Problem:** po dodaniu `react-native-safe-area-context` build pada w `buildCMakeDebug[arm64-v8a]`: ninja zgłasza „Filename longer than 260 characters” dla plików wygenerowanych przez codegen.
 - **Przyczyna:** repozytorium leży głęboko (`C:\Users\…\.gemini\antigravity-ide\scratch\callback-app`), a CMake dokłada do tego długie ścieżki w `app\.cxx`. Windows bez włączonych długich ścieżek ma limit 260 znaków.
-- **Rozwiązanie:** podmontować repozytorium jako dysk i budować z krótkiej ścieżki: `subst X: <ścieżka repo>`, usunąć `mobile\android\app\.cxx`, uruchomić `gradlew assembleDebug` z `X:\mobile\android`. Po buildzie `subst X: /d`. Alternatywa na stałe: przenieść repozytorium bliżej korzenia dysku albo włączyć `LongPathsEnabled` w rejestrze (zmiana systemowa, wymaga administratora).
+- **Rozwiązanie:** podmontować repozytorium jako dysk i budować z krótkiej ścieżki: `subst X: <ścieżka repo>`, usunąć `mobile\android\app\.cxx`, uruchomić `gradlew assembleDebug` z `X:\mobile\android`. Po buildzie `subst X: /d`. **Pułapka:** `npx expo prebuild` trzeba uruchamiać z prawdziwej ścieżki (`C:\…`), a z `X:` tylko Gradle. Prebuild z `X:` kończy się w codegenie błędem „this and base files have different roots”: Node rozwiązuje część ścieżek do `C:\…`, a część zostaje na `X:\…`. Alternatywa na stałe: przenieść repozytorium bliżej korzenia dysku albo włączyć `LongPathsEnabled` w rejestrze (zmiana systemowa, wymaga administratora).
 
 ### 1.12. `expo prebuild` nie może usunąć folderu `android/` – EBUSY (2026-12-07)
 
@@ -111,6 +111,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
+
+### 2.11. Druga wersja wyglądu: fiolet, biel, złoto (2026-12-07)
+
+- Pierwsza wersja (papier, zieleń, terakota, szeryf) wyglądała staroświecko. Nowa: tło royal purple `#3A1A78`, biały tekst, akcent sun gold `#FFC23D`, bez gradientów i cieni.
+- **Poziomy bez tęczy:** zamiast pięciu kolorów (czerwień, bursztyn, oliwka…) jedna skala jasności w dwóch barwach – złote wypełnienie, złoty kontur, biały kontur, przygaszony, prawie niewidoczny. Ważność czyta się z „głośności” elementu, a interfejs nie zamienia się w kolorowankę.
+- **Font Bricolage Grotesque** (OFL) zamiast systemowego: wyrazisty, a nie z listy domyślnych (Inter, Geist, Space Grotesk). Wbudowany przez plugin `expo-font` w `app.json` (definicja rodziny z grubościami), więc nie ma ładowania w czasie działania ani migania tekstu przy starcie. Koszt: każda zmiana fontu wymaga nowego buildu APK.
+- **Podpowiedzi zamiast jednego przykładu:** karta „Jak to działa” krąży po przykładach zbudowanych z danych użytkownika i po ogólnych skutkach ustawień, z płynnym przejściem (`Animated`, natywny sterownik). Uczy modelu priorytetów bez ekranu pomocy.
+- **Do pracy:** rozdział o interfejsie – uzasadnienie kodowania poziomu intensywnością zamiast barwą (czytelność, dostępność dla osób z zaburzeniami widzenia barw).
 
 ### 2.10. Numer telefonu właściciela konta (2026-12-07)
 

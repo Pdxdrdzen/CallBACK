@@ -4,8 +4,8 @@ import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, V
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CallbackSensors from './modules/callback-sensors';
 import { api } from './src/api';
-import { clearSession, emailFromToken, loadSession, markSetupDone, saveToken } from './src/session';
-import { colors, fonts, space } from './src/theme';
+import { clearSession, loadSession, markSetupDone, saveToken } from './src/session';
+import { colors, space, type } from './src/theme';
 import { Button, Logo, Notice, Steps } from './src/ui';
 import AuthScreen from './src/screens/AuthScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
@@ -35,6 +35,7 @@ function Main() {
   const [tab, setTab] = useState('panel');
   const [contacts, setContacts] = useState([]);
   const [keywords, setKeywords] = useState([]);
+  const [profile, setProfile] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [device, setDevice] = useState(null);
   const [events, setEvents] = useState([]);
@@ -45,6 +46,7 @@ function Main() {
     setToken(null);
     setContacts([]);
     setKeywords([]);
+    setProfile(null);
     setTab('panel');
     setPhase('auth');
   }, []);
@@ -66,9 +68,12 @@ function Main() {
       if (!currentToken) return;
       setLoadError(null);
       try {
-        const [c, k] = await guard(() => Promise.all([api.contacts(currentToken), api.keywords(currentToken)]));
+        const [c, k, me] = await guard(() =>
+          Promise.all([api.contacts(currentToken), api.keywords(currentToken), api.me(currentToken)]),
+        );
         setContacts(c);
         setKeywords(k);
+        setProfile(me);
       } catch (e) {
         setLoadError(e.message);
       }
@@ -136,6 +141,9 @@ function Main() {
     await guard(() => api.deleteKeyword(token, id));
     await reload();
   };
+  const savePhone = async (phoneNumber) => {
+    setProfile(await guard(() => api.updateMe(token, phoneNumber)));
+  };
   const clearEvents = async () => {
     await CallbackSensors.clearEvents();
     setEvents([]);
@@ -144,9 +152,9 @@ function Main() {
   if (phase === 'loading') {
     return (
       <View style={[styles.root, styles.center, { paddingTop: insets.top }]}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Logo size={36} />
-        <ActivityIndicator color={colors.terracotta} style={{ marginTop: space(6) }} />
+        <ActivityIndicator color={colors.gold} style={{ marginTop: space(6) }} />
       </View>
     );
   }
@@ -154,7 +162,7 @@ function Main() {
   if (phase === 'auth') {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <AuthScreen onAuthenticated={onAuthenticated} />
       </View>
     );
@@ -215,19 +223,20 @@ function Main() {
   } else {
     body = (
       <PanelScreen
-        email={emailFromToken(token)}
+        phone={profile ? profile.phoneNumber : undefined}
         contacts={contacts}
         keywords={keywords}
         device={device}
         onOpen={setTab}
         onLogout={logout}
+        onSavePhone={savePhone}
       />
     );
   }
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.topBar}>
         <Logo size={20} />
         {inSetup ? (
@@ -264,29 +273,29 @@ function Main() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.paper },
+  root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space(6),
-    paddingVertical: space(3),
+    paddingVertical: space(3.5),
     borderBottomWidth: 1,
     borderColor: colors.line,
   },
-  topHint: { fontFamily: fonts.mono, fontSize: 11, color: colors.muted, letterSpacing: 1 },
+  topHint: { ...type.medium, fontSize: 14, color: colors.muted },
   content: { padding: space(6), paddingBottom: space(16) },
   next: { marginTop: space(8), gap: space(2) },
   tabs: {
     flexDirection: 'row',
-    borderTopWidth: 1.5,
-    borderColor: colors.ink,
-    backgroundColor: colors.paper,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.bg,
   },
-  tab: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: space(2) },
-  tabMark: { height: 3, alignSelf: 'stretch', marginBottom: space(2.5) },
-  tabMarkActive: { backgroundColor: colors.terracotta },
-  tabText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: colors.muted },
-  tabTextActive: { color: colors.ink, fontWeight: '700' },
+  tab: { flex: 1, alignItems: 'center', paddingBottom: space(2) },
+  tabMark: { height: 3, width: 28, borderRadius: 2, marginBottom: space(3) },
+  tabMarkActive: { backgroundColor: colors.gold },
+  tabText: { ...type.medium, fontSize: 13, color: colors.muted },
+  tabTextActive: { ...type.strong, color: colors.text },
 });

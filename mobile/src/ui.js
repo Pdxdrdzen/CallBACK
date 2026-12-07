@@ -1,13 +1,13 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, fonts, levelColors, space } from './theme';
+import { colors, levelTone, radius, space, type } from './theme';
 
 export function Logo({ size = 28, tagline = false }) {
   return (
     <View>
       <View style={styles.logoRow}>
         <Text style={[styles.logoCall, { fontSize: size }]}>call</Text>
-        <View style={[styles.logoTag, { paddingHorizontal: size * 0.22, borderRadius: size * 0.18 }]}>
-          <Text style={[styles.logoBack, { fontSize: size * 0.82 }]}>BACK</Text>
+        <View style={[styles.logoTag, { paddingHorizontal: size * 0.24, borderRadius: size * 0.26 }]}>
+          <Text style={[styles.logoBack, { fontSize: size * 0.8 }]}>BACK</Text>
         </View>
       </View>
       {tagline ? <Text style={styles.tagline}>oddzwoń, zanim będzie za późno</Text> : null}
@@ -34,14 +34,14 @@ export function Button({ label, onPress, kind = 'primary', busy = false, disable
         styles.button,
         styles[`button_${kind}`],
         pressed && !inactive && styles.buttonPressed,
-        inactive && styles.buttonInactive,
+        disabled && !busy ? styles.buttonDisabled : busy && styles.buttonInactive,
         style,
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={kind === 'primary' ? colors.paper : colors.ink} />
+        <ActivityIndicator color={kind === 'primary' ? colors.onGold : colors.text} />
       ) : (
-        <Text style={[styles.buttonText, styles[`buttonText_${kind}`]]}>{label}</Text>
+        <Text style={[styles.buttonText, styles[`buttonText_${kind}`], disabled && styles.buttonTextDisabled]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -52,7 +52,9 @@ export function Field({ label, error, ...props }) {
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.faint}
+        selectionColor={colors.gold}
+        cursorColor={colors.gold}
         style={[styles.input, error && styles.inputError]}
         {...props}
       />
@@ -62,11 +64,10 @@ export function Field({ label, error, ...props }) {
 }
 
 export function LevelBadge({ id, label }) {
-  const color = levelColors[id] ?? colors.muted;
+  const tone = levelTone(id);
   return (
-    <View style={[styles.badge, { borderColor: color }]}>
-      <View style={[styles.badgeDot, { backgroundColor: color }]} />
-      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+    <View style={[styles.badge, { backgroundColor: tone.fill, borderColor: tone.border }]}>
+      <Text style={[styles.badgeText, { color: tone.text }]}>{label}</Text>
     </View>
   );
 }
@@ -76,18 +77,17 @@ export function Choice({ options, value, onChange }) {
     <View style={styles.choice}>
       {options.map((option) => {
         const active = option.id === value;
-        const color = levelColors[option.id] ?? colors.ink;
         return (
           <Pressable
             key={option.id}
             onPress={() => onChange(option.id)}
-            style={[styles.choiceItem, active && { borderColor: color, backgroundColor: colors.card }]}
+            style={[styles.choiceItem, active && styles.choiceItemActive]}
           >
             <View style={styles.choiceHead}>
-              <View style={[styles.radio, active && { borderColor: color }]}>
-                {active ? <View style={[styles.radioFill, { backgroundColor: color }]} /> : null}
+              <View style={[styles.radio, active && styles.radioActive]}>
+                {active ? <View style={styles.radioFill} /> : null}
               </View>
-              <Text style={[styles.choiceLabel, active && { color }]}>{option.label}</Text>
+              <Text style={[styles.choiceLabel, active && styles.choiceLabelActive]}>{option.label}</Text>
             </View>
             {active ? <Text style={styles.choiceHint}>{option.hint}</Text> : null}
           </Pressable>
@@ -97,17 +97,25 @@ export function Choice({ options, value, onChange }) {
   );
 }
 
-export function Notice({ children, tone = 'error' }) {
+export function Notice({ children }) {
   if (!children) return null;
   return (
-    <View style={[styles.notice, tone === 'error' ? styles.noticeError : styles.noticeInfo]}>
-      <Text style={[styles.noticeText, tone === 'error' && { color: colors.danger }]}>{children}</Text>
+    <View style={styles.notice}>
+      <Text style={styles.noticeText}>{children}</Text>
     </View>
   );
 }
 
 export function Rule() {
   return <View style={styles.rule} />;
+}
+
+export function Arrow({ onPress }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={14} style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed]}>
+      {({ pressed }) => <Text style={[styles.arrowText, pressed && { color: colors.onGold }]}>→</Text>}
+    </Pressable>
+  );
 }
 
 export function Steps({ current, total }) {
@@ -125,100 +133,113 @@ export function Steps({ current, total }) {
 
 const styles = StyleSheet.create({
   logoRow: { flexDirection: 'row', alignItems: 'center' },
-  logoCall: { fontFamily: fonts.serif, color: colors.ink, fontStyle: 'italic', marginRight: 3 },
-  logoTag: { backgroundColor: colors.terracotta, paddingVertical: 1 },
-  logoBack: { fontFamily: fonts.mono, color: colors.paper, fontWeight: '700', letterSpacing: 1 },
-  tagline: { marginTop: space(2), color: colors.inkSoft, fontFamily: fonts.serif, fontStyle: 'italic' },
+  logoCall: { ...type.display, color: colors.text, marginRight: 4 },
+  logoTag: { backgroundColor: colors.gold, paddingVertical: 1 },
+  logoBack: { ...type.display, color: colors.onGold, letterSpacing: 0.5 },
+  tagline: { ...type.medium, marginTop: space(3), color: colors.textSoft, fontSize: 16 },
 
-  heading: { marginBottom: space(5) },
-  kicker: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
-    letterSpacing: 2,
-    color: colors.terracotta,
-    textTransform: 'uppercase',
-    marginBottom: space(2),
-  },
-  title: { fontFamily: fonts.serif, fontSize: 28, color: colors.ink, lineHeight: 34 },
-  lead: { marginTop: space(2), color: colors.inkSoft, fontSize: 15, lineHeight: 22 },
+  heading: { marginBottom: space(6) },
+  kicker: { ...type.label, color: colors.gold, marginBottom: space(2) },
+  title: { ...type.display, fontSize: 34, color: colors.text, lineHeight: 38 },
+  lead: { ...type.body, marginTop: space(3), color: colors.textSoft, fontSize: 16, lineHeight: 23 },
 
   button: {
-    minHeight: 50,
+    minHeight: 54,
     paddingHorizontal: space(5),
-    borderRadius: 3,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
   },
-  button_primary: { backgroundColor: colors.bottle, borderColor: colors.bottle },
-  button_ghost: { backgroundColor: 'transparent', borderColor: colors.ink },
-  button_quiet: { backgroundColor: 'transparent', borderColor: 'transparent', minHeight: 40 },
-  button_danger: { backgroundColor: 'transparent', borderColor: colors.danger },
-  buttonPressed: { opacity: 0.75 },
-  buttonInactive: { opacity: 0.45 },
-  buttonText: { fontFamily: fonts.mono, fontSize: 13, letterSpacing: 1.5, textTransform: 'uppercase' },
-  buttonText_primary: { color: colors.paper, fontWeight: '700' },
-  buttonText_ghost: { color: colors.ink, fontWeight: '700' },
-  buttonText_quiet: { color: colors.inkSoft, textDecorationLine: 'underline' },
-  buttonText_danger: { color: colors.danger, fontWeight: '700' },
+  button_primary: { backgroundColor: colors.gold, borderColor: colors.gold },
+  button_ghost: { backgroundColor: 'transparent', borderColor: colors.lineStrong },
+  button_quiet: { backgroundColor: 'transparent', borderColor: 'transparent', minHeight: 44 },
+  button_danger: { backgroundColor: 'transparent', borderColor: colors.goldSoft },
+  buttonPressed: { opacity: 0.8 },
+  buttonInactive: { opacity: 0.7 },
+  buttonDisabled: { backgroundColor: colors.surface, borderColor: colors.surface },
+  buttonText: { ...type.strong, fontSize: 16 },
+  buttonText_primary: { color: colors.onGold },
+  buttonText_ghost: { color: colors.text },
+  buttonText_quiet: { ...type.medium, color: colors.muted },
+  buttonText_danger: { color: colors.gold },
+  buttonTextDisabled: { color: colors.faint },
 
   field: { marginBottom: space(4) },
-  fieldLabel: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
-    letterSpacing: 1.5,
-    color: colors.inkSoft,
-    textTransform: 'uppercase',
-    marginBottom: space(1.5),
-  },
+  fieldLabel: { ...type.label, color: colors.muted, marginBottom: space(2) },
   input: {
-    borderBottomWidth: 1.5,
-    borderColor: colors.ink,
-    paddingVertical: space(2),
+    ...type.medium,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    paddingHorizontal: space(4),
+    paddingVertical: space(3.5),
     fontSize: 17,
-    color: colors.ink,
+    color: colors.text,
   },
-  inputError: { borderColor: colors.danger },
-  fieldError: { marginTop: space(1), color: colors.danger, fontSize: 13 },
+  inputError: { borderColor: colors.gold },
+  fieldError: { ...type.medium, marginTop: space(1.5), color: colors.gold, fontSize: 13 },
 
   badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
     alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 2,
-    paddingHorizontal: space(2),
-    paddingVertical: 2,
+    borderWidth: 1.5,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(3),
+    paddingVertical: 3,
   },
-  badgeDot: { width: 6, height: 6, borderRadius: 3, marginRight: space(1.5) },
-  badgeText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
+  badgeText: { ...type.strong, fontSize: 12, letterSpacing: 0.4 },
 
   choice: { gap: space(2) },
-  choiceItem: { borderWidth: 1, borderColor: colors.line, borderRadius: 3, padding: space(3) },
+  choiceItem: {
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    padding: space(4),
+  },
+  choiceItemActive: { borderColor: colors.gold, backgroundColor: colors.surface },
   choiceHead: { flexDirection: 'row', alignItems: 'center' },
   radio: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: colors.muted,
+    borderColor: colors.lineStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: space(3),
   },
-  radioFill: { width: 8, height: 8, borderRadius: 4 },
-  choiceLabel: { fontSize: 16, color: colors.ink, fontWeight: '600' },
-  choiceHint: { marginTop: space(2), marginLeft: 30, color: colors.inkSoft, fontSize: 13, lineHeight: 19 },
+  radioActive: { borderColor: colors.gold },
+  radioFill: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.gold },
+  choiceLabel: { ...type.strong, fontSize: 17, color: colors.textSoft },
+  choiceLabelActive: { color: colors.text },
+  choiceHint: { ...type.body, marginTop: space(2), marginLeft: 32, color: colors.textSoft, fontSize: 14, lineHeight: 20 },
 
-  notice: { padding: space(3), borderLeftWidth: 3, marginBottom: space(4) },
-  noticeError: { borderColor: colors.danger, backgroundColor: colors.terracottaSoft },
-  noticeInfo: { borderColor: colors.bottle, backgroundColor: colors.paperDeep },
-  noticeText: { color: colors.ink, fontSize: 14, lineHeight: 20 },
+  notice: {
+    padding: space(4),
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.gold,
+    marginBottom: space(4),
+  },
+  noticeText: { ...type.medium, color: colors.text, fontSize: 14, lineHeight: 20 },
 
-  rule: { height: 1, backgroundColor: colors.line, marginVertical: space(5) },
+  rule: { height: 1, backgroundColor: colors.line, marginVertical: space(6) },
+
+  arrow: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrowPressed: { backgroundColor: colors.gold },
+  arrowText: { ...type.strong, color: colors.gold, fontSize: 20, lineHeight: 24 },
 
   steps: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), marginBottom: space(6) },
-  step: { width: 28, height: 3, backgroundColor: colors.line },
-  stepDone: { backgroundColor: colors.terracotta },
-  stepText: { marginLeft: space(2), fontFamily: fonts.mono, fontSize: 11, color: colors.muted },
+  step: { width: 32, height: 4, borderRadius: 2, backgroundColor: colors.line },
+  stepDone: { backgroundColor: colors.gold },
+  stepText: { ...type.medium, marginLeft: space(2), fontSize: 13, color: colors.muted },
 });

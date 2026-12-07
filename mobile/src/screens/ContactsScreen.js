@@ -1,13 +1,22 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ROLES, roleById } from '../catalog';
-import { colors, fonts, space } from '../theme';
+import { colors, radius, space, type } from '../theme';
 import { Button, Choice, Field, Heading, LevelBadge, Notice, Rule } from '../ui';
 
 const EMPTY = { name: '', phoneNumber: '', priorityRole: 'MEDIUM' };
 
 export default function ContactsScreen({ contacts, onSave, onDelete, kicker, footer }) {
   const [editing, setEditing] = useState(null);
+
+  useEffect(() => {
+    if (!editing) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEditing(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing]);
 
   if (editing) {
     return (
@@ -137,25 +146,19 @@ function ContactForm({ initial, onSubmit, onCancel, onDelete }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { color: colors.muted, fontStyle: 'italic', fontFamily: fonts.serif, fontSize: 16 },
+  empty: { ...type.medium, color: colors.muted, fontSize: 16 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: space(3.5),
-    borderBottomWidth: 1,
-    borderColor: colors.line,
+    paddingVertical: space(4),
+    paddingHorizontal: space(3),
+    marginHorizontal: -space(3),
+    borderRadius: radius.md,
   },
-  rowPressed: { backgroundColor: colors.paperDeep },
+  rowPressed: { backgroundColor: colors.surface },
   rowMain: { flex: 1 },
-  name: { fontSize: 17, color: colors.ink },
-  phone: { marginTop: 2, fontFamily: fonts.mono, fontSize: 12, color: colors.muted },
-  label: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
-    letterSpacing: 1.5,
-    color: colors.inkSoft,
-    textTransform: 'uppercase',
-    marginBottom: space(2),
-  },
+  name: { ...type.strong, fontSize: 18, color: colors.text },
+  phone: { ...type.body, marginTop: 2, fontSize: 14, color: colors.muted, letterSpacing: 0.3 },
+  label: { ...type.label, color: colors.muted, marginBottom: space(2) },
   actions: { marginTop: space(6), gap: space(2) },
 });

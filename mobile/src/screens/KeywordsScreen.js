@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LEVELS, SUGGESTED_KEYWORDS, levelById } from '../catalog';
-import { colors, fonts, space } from '../theme';
+import { colors, radius, space, type } from '../theme';
 import { Button, Choice, Field, Heading, LevelBadge, Notice, Rule } from '../ui';
 
 export default function KeywordsScreen({ keywords, onAdd, onDelete, kicker, footer }) {
@@ -80,7 +80,7 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, kicker, foot
             <LevelBadge id={k.level} label={levelById[k.level]?.label ?? k.level} />
             {pendingDelete === k.id ? (
               <Pressable onPress={() => remove(k.id)} style={styles.delete}>
-                <Text style={[styles.deleteText, { color: colors.danger }]}>na pewno?</Text>
+                <Text style={[styles.deleteText, styles.deleteConfirm]}>na pewno?</Text>
               </Pressable>
             ) : (
               <Pressable onPress={() => setPendingDelete(k.id)} style={styles.delete}>
@@ -98,34 +98,28 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, kicker, foot
 
 const styles = StyleSheet.create({
   add: { marginTop: space(4) },
-  suggestions: { marginTop: space(5) },
-  suggestLabel: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
-    letterSpacing: 1.5,
-    color: colors.inkSoft,
-    textTransform: 'uppercase',
-    marginBottom: space(2),
-  },
+  suggestions: { marginTop: space(6) },
+  suggestLabel: { ...type.label, color: colors.muted, marginBottom: space(3) },
   suggestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   suggest: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.inkSoft,
-    paddingHorizontal: space(3),
-    paddingVertical: space(1.5),
+    borderWidth: 1.5,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(4),
+    paddingVertical: space(2),
   },
-  suggestText: { fontFamily: fonts.mono, color: colors.ink, fontSize: 13 },
-  empty: { color: colors.muted, fontStyle: 'italic', fontFamily: fonts.serif, fontSize: 16 },
+  suggestText: { ...type.medium, color: colors.text, fontSize: 15 },
+  empty: { ...type.medium, color: colors.muted, fontSize: 16 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    paddingVertical: space(3.5),
+    paddingVertical: space(4),
     borderBottomWidth: 1,
     borderColor: colors.line,
   },
-  word: { flex: 1, fontSize: 18, fontFamily: fonts.serif, color: colors.ink },
+  word: { ...type.strong, flex: 1, fontSize: 19, color: colors.text },
   delete: { paddingVertical: space(1), paddingLeft: space(2) },
-  deleteText: { fontFamily: fonts.mono, fontSize: 12, color: colors.muted },
+  deleteText: { ...type.medium, fontSize: 14, color: colors.muted },
+  deleteConfirm: { color: colors.gold },
 });

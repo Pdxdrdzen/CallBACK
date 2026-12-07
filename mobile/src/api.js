@@ -54,8 +54,12 @@ function safeJson(text) {
 export const api = {
   login: (email, password) =>
     request('/api/v1/auth/login', { method: 'POST', body: { email, password } }),
-  register: (email, password) =>
-    request('/api/v1/auth/register', { method: 'POST', body: { email, password } }),
+  register: (email, password, phoneNumber) =>
+    request('/api/v1/auth/register', { method: 'POST', body: { email, password, phoneNumber } }),
+
+  me: (token) => request('/api/v1/users/me', { token }),
+  updateMe: (token, phoneNumber) =>
+    request('/api/v1/users/me', { method: 'PUT', body: { phoneNumber }, token }),
 
   contacts: async (token) => {
     const page = await request('/api/v1/contacts?size=200&sort=name', { token });

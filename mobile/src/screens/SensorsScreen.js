@@ -1,6 +1,6 @@
 import { PermissionsAndroid, StyleSheet, Text, View } from 'react-native';
 import CallbackSensors from '../../modules/callback-sensors';
-import { colors, fonts, levelColors, space } from '../theme';
+import { colors, levelTone, space, type } from '../theme';
 import { Button, Heading, Rule } from '../ui';
 
 const PERMISSIONS = [
@@ -69,7 +69,7 @@ export default function SensorsScreen({ device, events, onRefresh, onClear }) {
 function EventRow({ event }) {
   const time = new Date(event.timestamp).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const isSms = event.kind === 'SMS';
-  const color = isSms || event.kind === 'CALL' ? levelColors.HIGH : levelColors.LOW;
+  const color = levelTone(isSms || event.kind === 'CALL' ? 'HIGH' : 'LOW').accent;
   const state = event.extras?.state;
   return (
     <View style={styles.event}>
@@ -89,13 +89,13 @@ function EventRow({ event }) {
 const styles = StyleSheet.create({
   actions: { gap: space(2) },
   listHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space(3) },
-  listTitle: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5, textTransform: 'uppercase', color: colors.ink },
-  clear: { fontFamily: fonts.mono, fontSize: 12, color: colors.terracotta },
-  empty: { color: colors.muted, fontStyle: 'italic', fontFamily: fonts.serif, fontSize: 16 },
-  event: { flexDirection: 'row', paddingVertical: space(3), borderBottomWidth: 1, borderColor: colors.line },
-  eventMark: { width: 3, marginRight: space(3) },
+  listTitle: { ...type.label, color: colors.text },
+  clear: { ...type.strong, fontSize: 14, color: colors.gold },
+  empty: { ...type.medium, color: colors.muted, fontSize: 16 },
+  event: { flexDirection: 'row', paddingVertical: space(3.5), borderBottomWidth: 1, borderColor: colors.line },
+  eventMark: { width: 3, borderRadius: 2, marginRight: space(3) },
   eventBody: { flex: 1 },
-  eventMeta: { fontFamily: fonts.mono, fontSize: 11, color: colors.muted },
-  eventSender: { marginTop: 2, fontSize: 16, color: colors.ink },
-  eventContent: { marginTop: 2, fontFamily: fonts.serif, fontSize: 15, color: colors.inkSoft },
+  eventMeta: { ...type.medium, fontSize: 12, color: colors.muted },
+  eventSender: { ...type.strong, marginTop: 2, fontSize: 17, color: colors.text },
+  eventContent: { ...type.body, marginTop: 2, fontSize: 15, lineHeight: 21, color: colors.textSoft },
 });

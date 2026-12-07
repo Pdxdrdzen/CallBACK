@@ -26,11 +26,3 @@ export async function clearSession() {
   ]);
 }
 
-export function emailFromToken(token) {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(payload)).sub ?? null;
-  } catch {
-    return null;
-  }
-}

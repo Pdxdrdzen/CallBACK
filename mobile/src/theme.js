@@ -1,29 +1,39 @@
 export const colors = {
-  paper: '#EEE8DC',
-  paperDeep: '#E3DBCB',
-  card: '#F7F3EB',
-  ink: '#1D2420',
-  inkSoft: '#4A524C',
-  muted: '#857F72',
-  line: '#CFC6B4',
-  bottle: '#23382D',
-  terracotta: '#B5502F',
-  terracottaSoft: '#F0D9CC',
-  danger: '#8E2C25',
+  bg: '#3A1A78',
+  surface: '#46248C',
+  surfaceHigh: '#53309E',
+  line: 'rgba(255,255,255,0.16)',
+  lineStrong: 'rgba(255,255,255,0.38)',
+  text: '#FFFFFF',
+  textSoft: 'rgba(255,255,255,0.80)',
+  muted: 'rgba(255,255,255,0.56)',
+  faint: 'rgba(255,255,255,0.32)',
+  gold: '#FFC23D',
+  goldSoft: '#FFE29E',
+  onGold: '#2A1259',
 };
 
-export const levelColors = {
-  CRITICAL: '#8E2C25',
-  HIGH: '#B86E1D',
-  MEDIUM: '#5E6E34',
-  LOW: '#56646B',
-  NONE: '#9A9384',
-  HIGHEST: '#8E2C25',
+const LEVEL_TONES = {
+  CRITICAL: { fill: colors.gold, border: colors.gold, text: colors.onGold, accent: colors.gold },
+  HIGHEST: { fill: colors.gold, border: colors.gold, text: colors.onGold, accent: colors.gold },
+  HIGH: { fill: 'transparent', border: colors.gold, text: colors.gold, accent: colors.goldSoft },
+  MEDIUM: { fill: 'transparent', border: colors.text, text: colors.text, accent: colors.text },
+  LOW: { fill: 'transparent', border: colors.lineStrong, text: colors.muted, accent: 'rgba(255,255,255,0.45)' },
+  NONE: { fill: 'transparent', border: colors.line, text: colors.faint, accent: 'rgba(255,255,255,0.18)' },
 };
 
-export const fonts = {
-  mono: 'monospace',
-  serif: 'serif',
+export const levelTone = (id) => LEVEL_TONES[id] ?? LEVEL_TONES.NONE;
+
+export const font = 'Bricolage';
+
+export const type = {
+  display: { fontFamily: font, fontWeight: '800', letterSpacing: -0.6 },
+  strong: { fontFamily: font, fontWeight: '700' },
+  medium: { fontFamily: font, fontWeight: '500' },
+  body: { fontFamily: font, fontWeight: '400' },
+  label: { fontFamily: font, fontWeight: '600', fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
 };
+
+export const radius = { sm: 8, md: 14, lg: 20, pill: 999 };
 
 export const space = (n) => n * 4;
