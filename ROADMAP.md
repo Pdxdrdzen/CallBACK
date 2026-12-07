@@ -33,6 +33,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | FCM | inicjalizacja Firebase z trybem symulacji (dry-run), gdy brak klucza | `config/FirebaseConfig.java`, `infrastructure/notification/` |
 | Kontakty i słowa | CRUD z kontrolą właściciela rekordu (ochrona przed IDOR) | `ContactServiceImpl`, `KeywordServiceImpl` |
 | Mobile – prototyp | lokalny moduł Expo w Kotlinie (SMS, stan połączeń, filtrowanie połączeń, odczyt powiadomień) i ekran testowy; kompiluje się do APK i działa na Redmi Note 7 (test 2026-11-30) | `mobile/modules/callback-sensors/`, `mobile/App.js` |
+| Aplikacja mobilna (wstępna) | logowanie/rejestracja, konfiguracja kontaktów i słów przy pierwszym uruchomieniu, panel, zakładki Kontakty / Słowa / Telefon; token w expo-secure-store; sprawdzone na Redmi Note 7 z backendem na H2 | mobile/App.js, mobile/src/, docs/FRONTEND.md |
 | Repozytorium | aplikacja mobilna śledzona w głównym repo (bez zagnieżdżonego `.git`); build modułu natywnego w `.gitignore` | `mobile/` |
 
 ---
@@ -114,9 +115,9 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 |---|---|---|---|
 | ~~F0~~ ✅ | Etap 0: `mobile/` w głównym repo – usunąć wewnętrzne `mobile/.git` (jeden automatyczny commit z create-expo-app, bez zdalnego repo), zacommitować aplikację i prototyp czujników | `callBACK-etap0-mobile-w-repo` | zrobione 2026-12-05 |
 | ~~F1~~ ✅ | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | zrobione 2026-12-05; migracja V2 niesprawdzona na PostgreSQL (Docker nie działał) |
-| F2 | P1-9 w wersji minimalnej: nawigacja, klient API, logowanie i rejestracja, token w `SecureStore` | `callBACK-mobile-logowanie` | bez refresh tokenów (P1-8 dalej w etapie 7); po wygaśnięciu tokena – ponowne logowanie |
-| F3 | P1-11 w wersji minimalnej: kontakty (lista, dodaj, edytuj, usuń, rola) i słowa kluczowe (lista, dodaj, usuń, poziom) | `callBACK-mobile-kontakty-slowa` | korzysta z endpointów, które już są na `main` |
-| F4 | Zakładka „Czujniki” z obecnym prototypem (podgląd SMS-ów i połączeń na telefonie) | razem z F3 albo osobno | tylko podgląd lokalny, bez wysyłki na serwer (to P1-10) |
+| ~~F2~~ ✅ | P1-9 w wersji minimalnej: klient API, logowanie i rejestracja, token w `SecureStore`, nawigacja zakładkami bez biblioteki | `callBACK-mobile-wstepny-frontend` | zrobione 2026-12-07; bez refresh tokenów (P1-8) |
+| ~~F3~~ ✅ | P1-11 w wersji minimalnej: kontakty (lista, dodaj, edytuj, usuń, rola) i słowa kluczowe (lista, dodaj, usuń, poziom), konfiguracja przy pierwszym uruchomieniu, panel główny | `callBACK-mobile-wstepny-frontend` | zrobione 2026-12-07; opis w `docs/FRONTEND.md` |
+| ~~F4~~ ✅ | Zakładka „Telefon” z prototypem (uprawnienia, podgląd SMS-ów i połączeń) | `callBACK-mobile-wstepny-frontend` | zrobione 2026-12-07; tylko podgląd lokalny |
 
 **Czego wstawka celowo NIE robi:** wysyłki zdarzeń z telefonu na serwer (P1-10), powiadomień i przypomnień (P1-12, P1-2), lokalnego alarmu (P1-13), ekranu kontroli ustawień (P1-15). Wszystkie wymagają backendu z etapów 2–6.
 
@@ -172,6 +173,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-07 | Wstępny frontend (branch `callBACK-mobile-wstepny-frontend`): F2–F4 zrobione. Logowanie i rejestracja, konfiguracja kontaktów → słów alarmowych przy pierwszym uruchomieniu, panel, zakładki. Paleta papier / butelkowa zieleń / terakota, typografia szeryf + monospace, bez ikon. Logo i ikona aplikacji „cB”. Nowe zależności: `expo-secure-store`, `react-native-safe-area-context`. Opis w `docs/FRONTEND.md`. **Wstawka frontendowa zakończona – następny krok: punkt powrotu do backendu (etap 2, P0-3).** |
 | 2026-12-07 | Backend pod frontend (branch `callBACK-api-pod-frontend`): poziomy słów kluczowych MEDIUM / HIGH / HIGHEST = 25 / 40 / 55 zamiast wagi 1–5 (`KeywordLevel`, migracja V3 z CHECK), w punktacji liczy się tylko najsilniejsze słowo (część P0-7), `ApiExceptionHandler` zwraca `{message, fields}` z kodem 400 zamiast 500/403 (część P1-7), `KeywordMatchStrategyTest` (5 testów). Kolejna wolna migracja: V4 (E.164 / UNIQUE / model zdarzenia). |
 | 2026-12-05 | F1 zrobione (branch `callBACK-role-kontaktow`): role NONE–CRITICAL, punkty 0/10/25/50/80 z konfiguracji, migracja V2 (FAMILY→HIGH, MANAGEMENT/CLIENT→MEDIUM, STANDARD→LOW, CHECK na wartości), `ContactRoleStrategyTest` (8 testów). Zaktualizowane README, API.md, ARCHITEKTURA.md, READAI §7.2. Do sprawdzenia: migracja na PostgreSQL. |
 | 2026-12-05 | Nowy dokument `docs/NOTATKI-IMPLEMENTACYJNE.md` (materiał do pracy): problemy z testu na telefonie, środowiska i wymagań, decyzje projektowe, ważne fragmenty kodu. Uzupełniany przy każdym zadaniu. |

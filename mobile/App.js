@@ -1,217 +1,292 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import {
-  AppState,
-  FlatList,
-  PermissionsAndroid,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CallbackSensors from './modules/callback-sensors';
+import { api } from './src/api';
+import { clearSession, emailFromToken, loadSession, markSetupDone, saveToken } from './src/session';
+import { colors, fonts, space } from './src/theme';
+import { Button, Logo, Notice, Steps } from './src/ui';
+import AuthScreen from './src/screens/AuthScreen';
+import ContactsScreen from './src/screens/ContactsScreen';
+import KeywordsScreen from './src/screens/KeywordsScreen';
+import PanelScreen from './src/screens/PanelScreen';
+import SensorsScreen from './src/screens/SensorsScreen';
 
-// Ekran testowy spike'a: pokazuje, które źródła zdarzeń działają na danym telefonie.
-// Nie łączy się z backendem – wszystko zostaje na urządzeniu.
-
-const COLORS = {
-  critical: '#E11D48',
-  high: '#D97706',
-  medium: '#2563EB',
-  low: '#64748B',
-  ok: '#16A34A',
-  bg: '#F8FAFC',
-  card: '#FFFFFF',
-  text: '#0F172A',
-  muted: '#64748B',
-  border: '#E2E8F0',
-};
-
-const KIND_COLORS = {
-  EMERGENCY_ALERT: COLORS.critical,
-  SMS: COLORS.high,
-  CALL: COLORS.high,
-  SMS_NOTIFICATION: COLORS.medium,
-  CALL_NOTIFICATION: COLORS.medium,
-  CALL_STATE: COLORS.low,
-  OTHER: COLORS.low,
-};
-
-const RUNTIME_PERMISSIONS = [
-  PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-  PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
-  PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
+const TABS = [
+  { id: 'panel', label: 'Panel' },
+  { id: 'contacts', label: 'Kontakty' },
+  { id: 'keywords', label: 'Słowa' },
+  { id: 'sensors', label: 'Telefon' },
 ];
 
 export default function App() {
-  if (Platform.OS !== 'android') {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.text}>Spike działa tylko na Androidzie.</Text>
-      </View>
-    );
-  }
-  return <SpikeScreen />;
+  return (
+    <SafeAreaProvider>
+      <Main />
+    </SafeAreaProvider>
+  );
 }
 
-function SpikeScreen() {
-  const [status, setStatus] = useState(null);
+function Main() {
+  const insets = useSafeAreaInsets();
+  const [phase, setPhase] = useState('loading');
+  const [token, setToken] = useState(null);
+  const [tab, setTab] = useState('panel');
+  const [contacts, setContacts] = useState([]);
+  const [keywords, setKeywords] = useState([]);
+  const [loadError, setLoadError] = useState(null);
+  const [device, setDevice] = useState(null);
   const [events, setEvents] = useState([]);
-  const [showOther, setShowOther] = useState(false);
+  const scrollRef = useRef(null);
 
-  const refresh = useCallback(async () => {
-    setStatus(CallbackSensors.getStatus());
-    setEvents(await CallbackSensors.getRecentEvents());
+  const logout = useCallback(async () => {
+    await clearSession();
+    setToken(null);
+    setContacts([]);
+    setKeywords([]);
+    setTab('panel');
+    setPhase('auth');
+  }, []);
+
+  const guard = useCallback(
+    async (action) => {
+      try {
+        return await action();
+      } catch (e) {
+        if (e.unauthorized) await logout();
+        throw e;
+      }
+    },
+    [logout],
+  );
+
+  const reload = useCallback(
+    async (currentToken = token) => {
+      if (!currentToken) return;
+      setLoadError(null);
+      try {
+        const [c, k] = await guard(() => Promise.all([api.contacts(currentToken), api.keywords(currentToken)]));
+        setContacts(c);
+        setKeywords(k);
+      } catch (e) {
+        setLoadError(e.message);
+      }
+    },
+    [token, guard],
+  );
+
+  const refreshDevice = useCallback(async () => {
+    try {
+      setDevice(CallbackSensors.getStatus());
+      setEvents(await CallbackSensors.getRecentEvents());
+    } catch {
+      setDevice(null);
+    }
   }, []);
 
   useEffect(() => {
-    refresh();
-    const subscription = CallbackSensors.addListener('onSensorEvent', (event) => {
+    loadSession().then(({ token: saved, setupDone }) => {
+      if (!saved) {
+        setPhase('auth');
+        return;
+      }
+      setToken(saved);
+      setPhase(setupDone ? 'app' : 'setup-contacts');
+      reload(saved);
+    });
+    refreshDevice();
+    const sub = CallbackSensors.addListener('onSensorEvent', (event) => {
       setEvents((prev) => [event, ...prev].slice(0, 200));
     });
-    // Po powrocie z ustawień systemowych odświeżamy stan uprawnień.
-    const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshDevice();
     });
     return () => {
-      subscription.remove();
-      appStateSub.remove();
+      sub.remove();
+      appSub.remove();
     };
-  }, [refresh]);
+  }, []);
 
-  const requestPermissions = async () => {
-    await PermissionsAndroid.requestMultiple(RUNTIME_PERMISSIONS);
-    refresh();
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [tab, phase]);
+
+  const onAuthenticated = async (newToken, isNew) => {
+    await saveToken(newToken);
+    setToken(newToken);
+    await reload(newToken);
+    setPhase(isNew ? 'setup-contacts' : 'app');
+    if (!isNew) await markSetupDone();
   };
 
-  const clear = async () => {
+  const saveContact = async (values, id) => {
+    await guard(() => (id ? api.updateContact(token, id, values) : api.createContact(token, values)));
+    await reload();
+  };
+  const deleteContact = async (id) => {
+    await guard(() => api.deleteContact(token, id));
+    await reload();
+  };
+  const addKeyword = async (word, level) => {
+    await guard(() => api.createKeyword(token, word, level));
+    await reload();
+  };
+  const deleteKeyword = async (id) => {
+    await guard(() => api.deleteKeyword(token, id));
+    await reload();
+  };
+  const clearEvents = async () => {
     await CallbackSensors.clearEvents();
     setEvents([]);
   };
 
-  const visible = showOther ? events : events.filter((e) => e.kind !== 'OTHER');
+  if (phase === 'loading') {
+    return (
+      <View style={[styles.root, styles.center, { paddingTop: insets.top }]}>
+        <StatusBar style="dark" />
+        <Logo size={36} />
+        <ActivityIndicator color={colors.terracotta} style={{ marginTop: space(6) }} />
+      </View>
+    );
+  }
+
+  if (phase === 'auth') {
+    return (
+      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <StatusBar style="dark" />
+        <AuthScreen onAuthenticated={onAuthenticated} />
+      </View>
+    );
+  }
+
+  const inSetup = phase.startsWith('setup');
+
+  let body;
+  if (phase === 'setup-contacts') {
+    body = (
+      <>
+        <Steps current={1} total={2} />
+        <ContactsScreen
+          kicker="konfiguracja"
+          contacts={contacts}
+          onSave={saveContact}
+          onDelete={deleteContact}
+          footer={
+            <Button
+              label="Dalej: słowa alarmowe"
+              onPress={() => setPhase('setup-keywords')}
+              style={styles.next}
+            />
+          }
+        />
+      </>
+    );
+  } else if (phase === 'setup-keywords') {
+    body = (
+      <>
+        <Steps current={2} total={2} />
+        <KeywordsScreen
+          kicker="konfiguracja"
+          keywords={keywords}
+          onAdd={addKeyword}
+          onDelete={deleteKeyword}
+          footer={
+            <View style={styles.next}>
+              <Button
+                label="Gotowe"
+                onPress={async () => {
+                  await markSetupDone();
+                  setPhase('app');
+                }}
+              />
+              <Button kind="quiet" label="Wróć do kontaktów" onPress={() => setPhase('setup-contacts')} />
+            </View>
+          }
+        />
+      </>
+    );
+  } else if (tab === 'contacts') {
+    body = <ContactsScreen kicker="kontakty" contacts={contacts} onSave={saveContact} onDelete={deleteContact} />;
+  } else if (tab === 'keywords') {
+    body = <KeywordsScreen kicker="słowa" keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} />;
+  } else if (tab === 'sensors') {
+    body = <SensorsScreen device={device} events={events} onRefresh={refreshDevice} onClear={clearEvents} />;
+  } else {
+    body = (
+      <PanelScreen
+        email={emailFromToken(token)}
+        contacts={contacts}
+        keywords={keywords}
+        device={device}
+        onOpen={setTab}
+        onLogout={logout}
+      />
+    );
+  }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
-      <Text style={styles.title}>CallBACK – test źródeł zdarzeń</Text>
-
-      {status && (
-        <View style={styles.card}>
-          <Text style={styles.muted}>
-            {status.manufacturer} {status.model} · API {status.sdkInt} · domyślne SMS:{' '}
-            {status.defaultSmsPackage ?? 'brak'}
+      <View style={styles.topBar}>
+        <Logo size={20} />
+        {inSetup ? (
+          <Text style={styles.topHint}>pierwsze uruchomienie</Text>
+        ) : (
+          <Text style={styles.topHint} onPress={() => reload()}>
+            odśwież
           </Text>
-          <StatusRow label="A. SMS (RECEIVE_SMS)" ok={status.receiveSms} />
-          <StatusRow label="B. Stan połączeń (READ_PHONE_STATE)" ok={status.readPhoneState} />
-          <StatusRow label="B. Numer dzwoniącego (READ_CALL_LOG)" ok={status.readCallLog} />
-          <StatusRow
-            label="C. Rola filtrowania połączeń"
-            ok={status.callScreeningRoleHeld === true}
-            note={status.callScreeningRoleAvailable ? null : 'niedostępna'}
-          />
-          <StatusRow label="D. Dostęp do powiadomień" ok={status.notificationListenerEnabled} />
+        )}
+      </View>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.content, inSetup && { paddingBottom: space(16) + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {loadError ? <Notice>{loadError}</Notice> : null}
+        {body}
+      </ScrollView>
+      {inSetup ? null : (
+        <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, space(3)) }]}>
+          {TABS.map((t) => {
+            const active = t.id === tab;
+            return (
+              <Pressable key={t.id} onPress={() => setTab(t.id)} style={styles.tab}>
+                <View style={[styles.tabMark, active && styles.tabMarkActive]} />
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       )}
-
-      <View style={styles.buttons}>
-        <Button label="Uprawnienia A/B" onPress={requestPermissions} />
-        <Button
-          label="Rola C"
-          onPress={() => {
-            if (!CallbackSensors.requestCallScreeningRole()) refresh();
-          }}
-        />
-        <Button label="Dostęp D" onPress={() => CallbackSensors.openNotificationListenerSettings()} />
-      </View>
-
-      <View style={styles.listHeader}>
-        <Text style={styles.subtitle}>Zdarzenia ({visible.length})</Text>
-        <View style={styles.row}>
-          <Text style={styles.muted}>inne powiadomienia</Text>
-          <Switch value={showOther} onValueChange={setShowOther} />
-          <Button label="Wyczyść" onPress={clear} />
-        </View>
-      </View>
-
-      <FlatList
-        data={visible}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <EventRow event={item} />}
-        ListEmptyComponent={
-          <Text style={styles.muted}>
-            Brak zdarzeń. Wyślij SMS na ten telefon, zadzwoń na niego albo wyzwól alert testowy.
-          </Text>
-        }
-      />
     </View>
-  );
-}
-
-function StatusRow({ label, ok, note }) {
-  return (
-    <View style={styles.statusRow}>
-      <View style={[styles.dot, { backgroundColor: ok ? COLORS.ok : COLORS.critical }]} />
-      <Text style={styles.text}>{label}</Text>
-      <Text style={styles.muted}>{note ?? (ok ? 'aktywne' : 'brak')}</Text>
-    </View>
-  );
-}
-
-function EventRow({ event }) {
-  const time = new Date(event.timestamp).toLocaleTimeString();
-  return (
-    <View style={[styles.event, { borderLeftColor: KIND_COLORS[event.kind] ?? COLORS.low }]}>
-      <Text style={styles.eventHeader}>
-        {event.kind} · {event.source} · {time}
-      </Text>
-      <Text style={styles.text}>{event.sender ?? '(brak nadawcy)'}</Text>
-      {event.content ? <Text style={styles.text}>{event.content}</Text> : null}
-      <Text style={styles.extras}>{JSON.stringify(event.extras)}</Text>
-    </View>
-  );
-}
-
-function Button({ label, onPress }) {
-  return (
-    <Pressable style={styles.button} onPress={onPress}>
-      <Text style={styles.buttonText}>{label}</Text>
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg, paddingTop: 48, paddingHorizontal: 16 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, fontWeight: '700', color: COLORS.text, marginBottom: 12 },
-  subtitle: { fontSize: 16, fontWeight: '600', color: COLORS.text },
-  text: { color: COLORS.text, flexShrink: 1 },
-  muted: { color: COLORS.muted, fontSize: 12 },
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 12,
-    gap: 6,
+  root: { flex: 1, backgroundColor: colors.paper },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space(6),
+    paddingVertical: space(3),
+    borderBottomWidth: 1,
+    borderColor: colors.line,
   },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  buttons: { flexDirection: 'row', gap: 8, marginVertical: 12, flexWrap: 'wrap' },
-  button: { backgroundColor: COLORS.medium, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 },
-  buttonText: { color: '#FFFFFF', fontWeight: '600' },
-  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  event: {
-    backgroundColor: COLORS.card,
-    borderLeftWidth: 4,
-    borderRadius: 6,
-    padding: 10,
-    marginBottom: 8,
-    gap: 2,
+  topHint: { fontFamily: fonts.mono, fontSize: 11, color: colors.muted, letterSpacing: 1 },
+  content: { padding: space(6), paddingBottom: space(16) },
+  next: { marginTop: space(8), gap: space(2) },
+  tabs: {
+    flexDirection: 'row',
+    borderTopWidth: 1.5,
+    borderColor: colors.ink,
+    backgroundColor: colors.paper,
   },
-  eventHeader: { fontSize: 11, fontWeight: '700', color: COLORS.muted },
-  extras: { fontSize: 10, color: COLORS.muted, fontFamily: 'monospace' },
+  tab: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: space(2) },
+  tabMark: { height: 3, alignSelf: 'stretch', marginBottom: space(2.5) },
+  tabMarkActive: { backgroundColor: colors.terracotta },
+  tabText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: colors.muted },
+  tabTextActive: { color: colors.ink, fontWeight: '700' },
 });

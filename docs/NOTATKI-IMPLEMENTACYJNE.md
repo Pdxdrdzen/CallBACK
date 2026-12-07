@@ -13,6 +13,28 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.13. Build natywny: ścieżka dłuższa niż 260 znaków (2026-12-07)
+
+- **Problem:** po dodaniu `react-native-safe-area-context` build pada w `buildCMakeDebug[arm64-v8a]`: ninja zgłasza „Filename longer than 260 characters” dla plików wygenerowanych przez codegen.
+- **Przyczyna:** repozytorium leży głęboko (`C:\Users\…\.gemini\antigravity-ide\scratch\callback-app`), a CMake dokłada do tego długie ścieżki w `app\.cxx`. Windows bez włączonych długich ścieżek ma limit 260 znaków.
+- **Rozwiązanie:** podmontować repozytorium jako dysk i budować z krótkiej ścieżki: `subst X: <ścieżka repo>`, usunąć `mobile\android\app\.cxx`, uruchomić `gradlew assembleDebug` z `X:\mobile\android`. Po buildzie `subst X: /d`. Alternatywa na stałe: przenieść repozytorium bliżej korzenia dysku albo włączyć `LongPathsEnabled` w rejestrze (zmiana systemowa, wymaga administratora).
+
+### 1.12. `expo prebuild` nie może usunąć folderu `android/` – EBUSY (2026-12-07)
+
+- **Problem:** po dodaniu natywnej zależności `prebuild --clean` kończy się `EBUSY: resource busy or locked, rmdir …\mobile\android`, a nieudana próba zostawia folder w połowie usunięty – kolejny build pada na CMake.
+- **Przyczyna:** na Windowsie katalog blokują procesy, które w nim „siedzą”: demon Gradle, Metro (obserwuje pliki) i nawet powłoka z katalogiem roboczym wewnątrz `android/`.
+- **Rozwiązanie:** zatrzymać Metro i demona Gradle (`gradlew --stop`), wyjść z katalogu, potem `npx expo prebuild --platform android --clean`. Folder `android/` jest generowany i nie jest w repozytorium, więc można go odtwarzać bez strat.
+
+### 1.11. Pasek statusu nachodzi na górny pasek aplikacji (2026-12-07)
+
+- **Problem:** Expo SDK 57 włącza tryb edge-to-edge – aplikacja rysuje się pod paskiem statusu i paskiem nawigacji. `StatusBar.currentHeight` nie dało poprawnego odstępu.
+- **Rozwiązanie:** `react-native-safe-area-context` (`SafeAreaProvider` + `useSafeAreaInsets`) – odstęp od góry i dołu z prawdziwych wymiarów pasków systemowych.
+
+### 1.10. Backend bez Dockera do testów aplikacji (2026-12-07)
+
+- **Problem:** Docker Desktop nie wystartował (silnik nie odpowiadał), więc nie było PostgreSQL ani RabbitMQ.
+- **Rozwiązanie:** `gradlew bootTestRun` – Spring Boot uruchamia aplikację z classpathem testowym, czyli z H2 w pamięci, schematem z encji i testowym sekretem JWT. Wystarcza do klikania po aplikacji; migracje Flyway (V2, V3) trzeba i tak sprawdzić na PostgreSQL.
+
 ### 1.1. MIUI gubi SMS-y, gdy aplikacja jest zamknięta (2026-11-30)
 
 - **Kontekst:** test prototypu na Xiaomi Redmi Note 7 (Android 10, MIUI). Aplikacja zamknięta przez przesunięcie na liście ostatnich aplikacji.
@@ -90,6 +112,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
 
+### 2.9. Aplikacja mobilna: konfiguracja jako pierwszy krok, bez bibliotek nawigacji (2026-12-07)
+
+- Po rejestracji użytkownik przechodzi **kontakty → słowa alarmowe → panel**. System bez ról i słów nic nie robi, więc konfiguracja jest częścią wejścia do aplikacji, a nie ukrytą zakładką.
+- Role i poziomy są pokazywane z opisem **skutku** („każdy SMS to alarm, przypomnienia aż zareagujesz”), a nie z liczbą punktów. Punktacja zostaje na serwerze.
+- Nawigacja to stan w `App.js` (faza + zakładka) zamiast `react-navigation`/`expo-router`: cztery ekrany nie uzasadniają dodatkowej zależności natywnej.
+- Token JWT w `expo-secure-store` (Android Keystore), nie w `AsyncStorage`.
+- Wygląd: paleta „papier i atrament” z akcentem terakoty, szeryf + monospace, bez ikon i gradientów; kolory poziomów spójne w całej aplikacji. Szczegóły w `docs/FRONTEND.md`.
+- **Do pracy:** rozdział o interfejsie – uzasadnienie, że konfiguracja priorytetów wynika z modelu (rola = poziom zwykłej wiadomości).
+
 ### 2.7. Poziomy słów kluczowych i „najsilniejsze słowo” (2026-12-07)
 
 - Było: waga 1–5, w punktacji mnożona ×10 i **sumowana** – trzy słowa o wadze 5 dawały 150 pkt, więcej niż jakakolwiek rola. Spam „pilne pilne pomocy” od obcej osoby przebiłby wiadomość od babci.
@@ -133,6 +164,8 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 | Transactional Outbox + `FOR UPDATE SKIP LOCKED` | `pipeline/step/OutboxPersistenceStep.java`, `OutboxEventJpaRepository` | wiadomość i zdarzenie w jednej transakcji; bezpieczne pobieranie przy wielu instancjach |
 | Sekret JWT | `backend/…/infrastructure/security/JwtService.java` | patrz 2.4 |
 | Punkty za role w konfiguracji | `backend/…/config/PriorityScoringProperties.java`, `ContactRoleStrategy` | patrz 2.6 |
+| Klient API i obsługa sesji | `mobile/src/api.js`, `mobile/src/session.js`, `mobile/App.js` (`guard`) | jedno miejsce na błędy `{message, fields}`; wygaśnięty token = wylogowanie |
+| Wybór roli z opisem skutku | `mobile/src/catalog.js`, `mobile/src/ui.js` (`Choice`) | patrz 2.9 |
 | Migracja ról z danymi | `backend/src/main/resources/db/migration/V2__contact_roles_by_level.sql` | patrz 2.6 |
 | Moduł natywny Expo | `mobile/modules/callback-sensors/` | Kotlin DSL Expo Modules (`Name`, `Events`, `Function`), autolinking lokalnego modułu, zdarzenia do JS przez `sendEvent` |
 | Wykrywanie połączeń bez działającej aplikacji | `CallbackScreeningService.kt` | rola Call Screening – system sam uruchamia aplikację; przepuszcza połączenie bez zmian |
