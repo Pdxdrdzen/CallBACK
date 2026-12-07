@@ -1,10 +1,16 @@
 package com.callback.backend.domain.model;
 
-//TODO: Pomyśleć o rolach, czy nie podzielic na typ: np firma, rodzina, znajomi, i dopiero ponizej wiecej rol do wyboru,
-//Ale jak narazie zostawiamy tak
+/**
+ * Rola kontaktu (READAI §7.2). Rola mówi, jaki poziom priorytetu dostaje zwykła wiadomość
+ * od tej osoby; słowo kluczowe może go podnieść. Punkty za rolę są w konfiguracji
+ * ({@code callback.priority.role-points}), nie w enumie, żeby dało się je zmienić bez kodu.
+ *
+ * <p>NONE ma na razie znaczenie tymczasowe (READAI §13.1): 0 punktów, ale słowa kluczowe działają.
+ */
 public enum PriorityRole {
-    FAMILY,
-    MANAGEMENT,
-    CLIENT,
-    STANDARD
+    NONE,
+    LOW,
+    MEDIUM,
+    HIGH,
+    CRITICAL
 }

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Spike: sprawdzenie, jakie zdarzenia telefonu zwykła aplikacja (nie domyślna aplikacja SMS/telefonu)
+  może realnie odebrać na Androidzie. Manifest biblioteki jest scalany z manifestem aplikacji przez Gradle.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- Źródło A: SMS przez broadcast SMS_RECEIVED (uprawnienie runtime, grupa "SMS") -->
+  <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+  <!-- Źródło B: stan połączeń przez broadcast PHONE_STATE; numer dzwoniącego wymaga READ_CALL_LOG -->
+  <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+  <uses-permission android:name="android.permission.READ_CALL_LOG" />
+
+  <!--
+    Próba negatywna: uprawnienie do alertów Cell Broadcast jest systemowe (signature|privileged).
+    Zwykła aplikacja go nie dostanie; deklarujemy je tylko po to, żeby udokumentować, że odbiornik
+    CellBroadcastProbeReceiver nigdy nie zostanie wywołany.
+  -->
+  <uses-permission android:name="android.permission.RECEIVE_EMERGENCY_BROADCAST" />
+
+  <application>
+
+    <receiver
+      android:name="expo.modules.callbacksensors.SmsReceiver"
+      android:exported="true"
+      android:permission="android.permission.BROADCAST_SMS">
+      <intent-filter>
+        <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+      </intent-filter>
+    </receiver>
+
+    <receiver
+      android:name="expo.modules.callbacksensors.PhoneStateReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.PHONE_STATE" />
+      </intent-filter>
+    </receiver>
+
+    <receiver
+      android:name="expo.modules.callbacksensors.CellBroadcastProbeReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.provider.action.SMS_EMERGENCY_CB_RECEIVED" />
+        <action android:name="android.provider.Telephony.SMS_CB_RECEIVED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Źródło C: połączenia przychodzące przez rolę ROLE_CALL_SCREENING (Android 10+) -->
+    <service
+      android:name="expo.modules.callbacksensors.CallbackScreeningService"
+      android:exported="true"
+      android:permission="android.permission.BIND_SCREENING_SERVICE">
+      <intent-filter>
+        <action android:name="android.telecom.CallScreeningService" />
+      </intent-filter>
+    </service>
+
+    <!-- Źródło D: wszystkie powiadomienia systemowe (SMS, połączenia, alerty RCB z aplikacji CellBroadcast) -->
+    <service
+      android:name="expo.modules.callbacksensors.CallbackNotificationListener"
+      android:exported="true"
+      android:label="CallBACK"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+
+  </application>
+</manifest>

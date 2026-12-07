@@ -1,0 +1,172 @@
+# Notatki implementacyjne – materiał do pracy inżynierskiej
+
+Zbiór rzeczy, które warto opisać w pracy: napotkane problemy i ich rozwiązania, decyzje projektowe z uzasadnieniem, najważniejsze fragmenty kodu. Dopisywane na bieżąco, najnowsze na górze w każdej sekcji.
+
+Różnica względem innych dokumentów:
+- [READAI.md](../READAI.md) – **jak system ma działać** (wymagania),
+- [ROADMAP.md](../ROADMAP.md) – **co zrobione i co dalej** (stan),
+- ten plik – **co po drodze było trudne, dlaczego coś zrobiono tak, a nie inaczej** (materiał do rozdziałów o implementacji, problemach i weryfikacji).
+
+Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany rozdział lub sposób użycia).
+
+---
+
+## 1. Problemy i rozwiązania
+
+### 1.13. Build natywny: ścieżka dłuższa niż 260 znaków (2026-12-07)
+
+- **Problem:** po dodaniu `react-native-safe-area-context` build pada w `buildCMakeDebug[arm64-v8a]`: ninja zgłasza „Filename longer than 260 characters” dla plików wygenerowanych przez codegen.
+- **Przyczyna:** repozytorium leży głęboko (`C:\Users\…\.gemini\antigravity-ide\scratch\callback-app`), a CMake dokłada do tego długie ścieżki w `app\.cxx`. Windows bez włączonych długich ścieżek ma limit 260 znaków.
+- **Rozwiązanie:** podmontować repozytorium jako dysk i budować z krótkiej ścieżki: `subst X: <ścieżka repo>`, usunąć `mobile\android\app\.cxx`, uruchomić `gradlew assembleDebug` z `X:\mobile\android`. Po buildzie `subst X: /d`. Alternatywa na stałe: przenieść repozytorium bliżej korzenia dysku albo włączyć `LongPathsEnabled` w rejestrze (zmiana systemowa, wymaga administratora).
+
+### 1.12. `expo prebuild` nie może usunąć folderu `android/` – EBUSY (2026-12-07)
+
+- **Problem:** po dodaniu natywnej zależności `prebuild --clean` kończy się `EBUSY: resource busy or locked, rmdir …\mobile\android`, a nieudana próba zostawia folder w połowie usunięty – kolejny build pada na CMake.
+- **Przyczyna:** na Windowsie katalog blokują procesy, które w nim „siedzą”: demon Gradle, Metro (obserwuje pliki) i nawet powłoka z katalogiem roboczym wewnątrz `android/`.
+- **Rozwiązanie:** zatrzymać Metro i demona Gradle (`gradlew --stop`), wyjść z katalogu, potem `npx expo prebuild --platform android --clean`. Folder `android/` jest generowany i nie jest w repozytorium, więc można go odtwarzać bez strat.
+
+### 1.11. Pasek statusu nachodzi na górny pasek aplikacji (2026-12-07)
+
+- **Problem:** Expo SDK 57 włącza tryb edge-to-edge – aplikacja rysuje się pod paskiem statusu i paskiem nawigacji. `StatusBar.currentHeight` nie dało poprawnego odstępu.
+- **Rozwiązanie:** `react-native-safe-area-context` (`SafeAreaProvider` + `useSafeAreaInsets`) – odstęp od góry i dołu z prawdziwych wymiarów pasków systemowych.
+
+### 1.10. Backend bez Dockera do testów aplikacji (2026-12-07)
+
+- **Problem:** Docker Desktop nie wystartował (silnik nie odpowiadał), więc nie było PostgreSQL ani RabbitMQ.
+- **Rozwiązanie:** `gradlew bootTestRun` – Spring Boot uruchamia aplikację z classpathem testowym, czyli z H2 w pamięci, schematem z encji i testowym sekretem JWT. Wystarcza do klikania po aplikacji; migracje Flyway (V2, V3) trzeba i tak sprawdzić na PostgreSQL.
+
+### 1.1. MIUI gubi SMS-y, gdy aplikacja jest zamknięta (2026-11-30)
+
+- **Kontekst:** test prototypu na Xiaomi Redmi Note 7 (Android 10, MIUI). Aplikacja zamknięta przez przesunięcie na liście ostatnich aplikacji.
+- **Problem:** system zabija proces (`SwipeUpClean`), a przy kolejnym SMS-ie odmawia uruchomienia odbiornika: `Unable to launch app … for broadcast SMS_RECEIVED: process is not permitted to auto start`. SMS **przepada bezpowrotnie** – broadcast nie jest kolejkowany na później.
+- **Obserwacja kontrastowa:** połączenie przychodzące w tej samej sytuacji **zostało wykryte**, bo system telefonii sam wiąże usługę `CallScreeningService` (rola „aplikacja do filtrowania połączeń”) i uruchamia przy tym proces aplikacji, omijając blokadę Autostartu.
+- **Rozwiązanie (planowane):** ekran w aplikacji sprawdzający uprawnienia, rolę Call Screening, Autostart i ograniczenia baterii, z przyciskami do ustawień (ROADMAP P1-15). Rola Call Screening zostaje w projekcie jako najbardziej niezawodne źródło połączeń. Do sprawdzenia: zachowanie z włączonym Autostartem (P0-1).
+- **Do pracy:** rozdział o ograniczeniach platformy Android i nakładek producentów. Dobry przykład, że „zgodne z dokumentacją Androida” ≠ „działa na telefonie użytkownika”. Logi w `mobile/modules/callback-sensors/SPIKE.md`.
+
+### 1.2. Operator wysyła SMS-y „podszyte” pod numer dzwoniącego (2026-11-30)
+
+- **Kontekst:** test nieodebranego połączenia z dzwonieniem do przekroczenia czasu (~30 s).
+- **Problem:** w trakcie dzwonienia przyszły 2 SMS-y od usługi poczty głosowej operatora z **numerem dzwoniącego jako nadawcą**: „Numer … dzwonil do Ciebie … ale nie nagral wiadomosci”. System uznałby je za SMS-y od tej osoby – jedno nieodebrane połączenie od kontaktu CRITICAL dałoby 3 alarmy.
+- **Rozwiązanie (planowane):** SMS od numeru, który w ciągu ~2 minut miał nieodebrane połączenie, jest dołączany do tego połączenia zamiast tworzyć nowe zdarzenie (READAI §9, ROADMAP P1-14).
+- **Do pracy:** przypadek skrajny wykryty dopiero testem na prawdziwym urządzeniu i u prawdziwego operatora – argument za testami terenowymi.
+
+### 1.3. Stan połączenia bez numeru dzwoniącego (2026-11-30)
+
+- **Kontekst:** broadcast `PHONE_STATE` z uprawnieniami `READ_PHONE_STATE` i `READ_CALL_LOG`.
+- **Problem:** dokumentacja Androida obiecuje numer w `EXTRA_INCOMING_NUMBER`, gdy aplikacja ma `READ_CALL_LOG`. Na testowanym telefonie numer **nigdy nie przyszedł**; system odrzucał drugi broadcast (`Permission Denial … requires READ_PRIVILEGED_PHONE_STATE`). Z kolei `CallScreeningService` podaje numer, ale nie wie, jak połączenie się skończyło. Odrzucone i nieodebrane połączenie dają te same stany (RINGING → IDLE).
+- **Rozwiązanie (planowane, P0-2):** po przejściu do IDLE odczytać ostatni wpis rejestru połączeń (`CallLog`): numer, typ (MISSED / REJECTED / INCOMING / OUTGOING), czas trwania. Jedno źródło daje też połączenia wychodzące, potrzebne do automatycznego zamykania przypomnień.
+- **Do pracy:** porównanie źródeł zdarzeń (tabela A/B/C/D w `SPIKE.md`) – uzasadnienie wyboru architektury modułu natywnego.
+
+### 1.4. Numery w różnych formatach (2026-11-30)
+
+- **Problem:** to samo połączenie/SMS z tego samego numeru: źródło SMS podaje `+48732…`, Call Screening podaje `732…` (bez prefiksu).
+- **Rozwiązanie (planowane, P0-5):** normalizacja do E.164 (biblioteka libphonenumber) przy zapisie kontaktu i przy dopasowaniu zdarzenia.
+
+### 1.5. Odczyt powiadomień zmienia treść SMS-a (2026-11-30)
+
+- **Problem:** `NotificationListenerService` przy kilku SMS-ach od jednej osoby podaje treść „2 wiadomości | …” (grupowanie MIUI). Słowa kluczowe byłyby wyszukiwane w zmienionym tekście. Po zabiciu procesu przestaje działać.
+- **Rozwiązanie:** to źródło zostanie usunięte (P0-2); SMS-y tylko z broadcastu `SMS_RECEIVED`.
+
+### 1.6. Gradle na Windowsie: „Unable to establish loopback connection” (2026-11-30)
+
+- **Problem:** budowa APK przerywana błędem `UnixDomainSockets.connect: Invalid argument`. JDK 21 na Windowsie używa gniazd Unix-domain w katalogu tymczasowym; ścieżka do niego była za długa / nieobsługiwana w środowisku uruchomieniowym.
+- **Rozwiązanie:** wskazać krótki katalog dla gniazd: `$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Users\<user>\gtmp"`, plus `JAVA_HOME` na JDK 21 i `ANDROID_HOME` na SDK.
+- **Do pracy:** sekcja o środowisku deweloperskim (krótko).
+
+### 1.7. MIUI blokuje instalację przez USB (2026-11-30)
+
+- **Problem:** `adb install` kończy się `INSTALL_FAILED_USER_RESTRICTED`. Telefon wcześniej niewidoczny w `adb`, bo był w trybie MTP bez debugowania USB.
+- **Rozwiązanie:** włączyć debugowanie USB; w MIUI dodatkowo „Instalacja przez USB”, która wymaga **karty SIM** i konta Mi. Po włożeniu karty instalacja przeszła.
+- **Do pracy:** wymagania środowiska testowego.
+
+### 1.8. Metro nie startuje bez TypeScriptu (2026-11-30)
+
+- **Problem:** `npx expo start` kończy się błędem o brakującym TypeScripcie, bo moduł natywny ma plik `index.ts`.
+- **Rozwiązanie:** `typescript` i `@types/react` jako zależności deweloperskie; Expo samo wygenerowało `tsconfig.json`. Wersja debug aplikacji pobiera JS z Metro – przez USB wymaga `adb reverse tcp:8081 tcp:8081`.
+
+### 1.9. Błędne odczytanie wymagań: „wiadomości zagrożeniowe” (2026-11-30)
+
+- **Problem:** „wiadomości zagrożeniowe” z tematu zostały początkowo zinterpretowane jako alerty RCB (Cell Broadcast). Prototyp dostał nawet próbę odbioru tych alertów.
+- **Rozwiązanie:** doprecyzowanie z autorem: to zwykłe SMS-y zawierające słowa alarmowe zdefiniowane przez użytkownika. RCB trafiło do „poza zakresem” (ROADMAP §4); Android i tak nie udostępnia tych alertów zwykłym aplikacjom. Od tego czasu wymagania są spisane w READAI.md i każda większa zmiana jest z nim porównywana.
+- **Do pracy:** rozdział o analizie wymagań – warto pokazać, że doprecyzowanie pojęć z tematu zmieniło architekturę.
+
+---
+
+## 2. Decyzje projektowe
+
+### 2.1. Punktacja: rola kontaktu + najsilniejsze słowo kluczowe (2026-11-30)
+
+- Role NONE / LOW / MEDIUM / HIGH / CRITICAL = 0 / 10 / 25 / 50 / 80 pkt, progi poziomów 25 / 50 / 80. **Rola = poziom zwykłej wiadomości od tej osoby**, co czyni konfigurację intuicyjną dla użytkownika.
+- Słowa kluczowe: poziomy 25 / 40 / 55 i **liczy się tylko najsilniejsze dopasowane słowo**. Przy sumowaniu „pilne pilne pomocy” od obcej osoby przebiłoby wiadomość od babci.
+- Weryfikacja scenariuszami S1–S8 (READAI §3, §7.2), np. rodzice (25) + „POMOCY” (55) = 80 → CRITICAL; słabo znany (10) + „POMOCY” = 65 → HIGH.
+- Rola NONE ma znaczenie tymczasowe (READAI §13.1).
+- **Do pracy:** rozdział o algorytmie priorytetyzacji; tabela scenariuszy jako przypadki testowe.
+
+### 2.2. Słowa kluczowe ignorują polskie znaki (2026-11-30)
+
+- „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
+- Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
+
+### 2.3. Lokalny alarm bez internetu (2026-11-30)
+
+- SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
+- Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
+
+### 2.9. Aplikacja mobilna: konfiguracja jako pierwszy krok, bez bibliotek nawigacji (2026-12-07)
+
+- Po rejestracji użytkownik przechodzi **kontakty → słowa alarmowe → panel**. System bez ról i słów nic nie robi, więc konfiguracja jest częścią wejścia do aplikacji, a nie ukrytą zakładką.
+- Role i poziomy są pokazywane z opisem **skutku** („każdy SMS to alarm, przypomnienia aż zareagujesz”), a nie z liczbą punktów. Punktacja zostaje na serwerze.
+- Nawigacja to stan w `App.js` (faza + zakładka) zamiast `react-navigation`/`expo-router`: cztery ekrany nie uzasadniają dodatkowej zależności natywnej.
+- Token JWT w `expo-secure-store` (Android Keystore), nie w `AsyncStorage`.
+- Wygląd: paleta „papier i atrament” z akcentem terakoty, szeryf + monospace, bez ikon i gradientów; kolory poziomów spójne w całej aplikacji. Szczegóły w `docs/FRONTEND.md`.
+- **Do pracy:** rozdział o interfejsie – uzasadnienie, że konfiguracja priorytetów wynika z modelu (rola = poziom zwykłej wiadomości).
+
+### 2.7. Poziomy słów kluczowych i „najsilniejsze słowo” (2026-12-07)
+
+- Było: waga 1–5, w punktacji mnożona ×10 i **sumowana** – trzy słowa o wadze 5 dawały 150 pkt, więcej niż jakakolwiek rola. Spam „pilne pilne pomocy” od obcej osoby przebiłby wiadomość od babci.
+- Jest: użytkownik wybiera poziom (MEDIUM / HIGH / HIGHEST = 25 / 40 / 55), a `KeywordMatchStrategy` bierze **maksimum** z dopasowanych słów. Punkty są w kolumnie `weight`, więc schemat się nie zmienia; migracja V3 przelicza stare wagi i dodaje CHECK.
+- API przyjmuje poziom (`level`), a nie liczbę – aplikacja nie musi znać punktacji, a zmiana kalibracji nie wymaga zmian we frontendzie.
+
+### 2.8. Czytelne błędy API (2026-12-07)
+
+- Bez obsługi wyjątków każdy błąd walidacji czy duplikat kończył się kodem 500, a przez zabezpieczenia Spring Security często 403 – aplikacja nie mogła powiedzieć użytkownikowi, co poszło nie tak.
+- `ApiExceptionHandler` (`@RestControllerAdvice`) zwraca `{"message": ..., "fields": {...}}` z kodem 400; komunikaty z adnotacji walidacyjnych idą prosto na ekran.
+- Uproszczenie do poprawy (P1-7): brak rozróżnienia 404 / 409.
+
+### 2.6. Role kontaktów według poziomu, punkty w konfiguracji (2026-12-05, F1)
+
+- Stare role opisywały **relację** (FAMILY, MANAGEMENT, CLIENT, STANDARD), co nie mówi, jak ważna jest wiadomość: rodzina bywa mniej pilna niż przełożony i odwrotnie. Nowe role opisują **poziom** (NONE–CRITICAL) – użytkownik wprost decyduje, jak traktować zwykłą wiadomość od tej osoby.
+- Punkty nie są wpisane w `switch`, tylko w `PriorityScoringProperties` (`@ConfigurationProperties`), z wartościami domyślnymi w kodzie. Można je zmienić w `application.properties` bez rekompilacji – ważne, bo kalibracja (READAI §7.2) może się jeszcze zmienić, a znaczenie NONE jest tymczasowe.
+- Migracja danych (V2): stare role mapowane na najbliższy poziom według dawnych punktów (FAMILY 45 → HIGH, MANAGEMENT 40 i CLIENT 25 → MEDIUM, STANDARD 10 → LOW). **Nikt nie dostaje automatycznie CRITICAL** – ta rola uruchamia natarczywe przypomnienia, więc użytkownik powinien nadać ją świadomie. Dodano `CHECK` na dozwolone wartości, żeby baza nie przyjęła roli spoza enuma.
+- **Do pracy:** przykład ewolucji schematu przez Flyway z migracją danych, nie tylko struktury.
+
+### 2.4. Sekret JWT bez wartości domyślnej, fail-fast (2026-12-05, P0-4)
+
+- Wcześniej sekret miał wartość domyślną w kodzie – każdy z dostępem do repozytorium mógł podrobić token dowolnego użytkownika.
+- Teraz sekret tylko ze zmiennej `JWT_SECRET`; brak albo mniej niż 32 bajty (wymóg HS256) = aplikacja **nie startuje** z czytelnym komunikatem. Lepszy błąd przy starcie niż działanie z kluczem znanym publicznie.
+- Długość liczona w bajtach UTF-8, nie w znakach (`"ż".repeat(16)` = 32 B). Klucz budowany raz w konstruktorze.
+- `isTokenValid` łapie tylko `JwtException` i `IllegalArgumentException` – inne błędy nie są maskowane jako „token nieważny”.
+- Testy: `JwtServiceTest` (7 przypadków).
+
+### 2.5. Organizacja repozytorium (2026-12-05)
+
+- Aplikacja mobilna była osobnym repozytorium git zagnieżdżonym w projekcie (wskaźnik gitlink bez `.gitmodules`) – zmiany w niej nie trafiały do głównego repo. Połączono: `mobile/` jest zwykłym folderem.
+- Zasada pracy: jedno zadanie = jeden branch + PR.
+
+---
+
+## 3. Najważniejsze fragmenty kodu
+
+| Fragment | Plik | Dlaczego ważny |
+|---|---|---|
+| Potok przetwarzania (Chain of Responsibility) | `backend/…/application/pipeline/` | kroki sortowane po `getOrder()`: sanityzacja → kontakt → słowa → punktacja → zapis; łatwo dodać krok |
+| Ocena priorytetu (Strategy) | `backend/…/application/strategy/` | strategie sumowane w `PriorityEvaluator`; reguły punktacji wymienne bez zmiany potoku |
+| Transactional Outbox + `FOR UPDATE SKIP LOCKED` | `pipeline/step/OutboxPersistenceStep.java`, `OutboxEventJpaRepository` | wiadomość i zdarzenie w jednej transakcji; bezpieczne pobieranie przy wielu instancjach |
+| Sekret JWT | `backend/…/infrastructure/security/JwtService.java` | patrz 2.4 |
+| Punkty za role w konfiguracji | `backend/…/config/PriorityScoringProperties.java`, `ContactRoleStrategy` | patrz 2.6 |
+| Klient API i obsługa sesji | `mobile/src/api.js`, `mobile/src/session.js`, `mobile/App.js` (`guard`) | jedno miejsce na błędy `{message, fields}`; wygaśnięty token = wylogowanie |
+| Wybór roli z opisem skutku | `mobile/src/catalog.js`, `mobile/src/ui.js` (`Choice`) | patrz 2.9 |
+| Migracja ról z danymi | `backend/src/main/resources/db/migration/V2__contact_roles_by_level.sql` | patrz 2.6 |
+| Moduł natywny Expo | `mobile/modules/callback-sensors/` | Kotlin DSL Expo Modules (`Name`, `Events`, `Function`), autolinking lokalnego modułu, zdarzenia do JS przez `sendEvent` |
+| Wykrywanie połączeń bez działającej aplikacji | `CallbackScreeningService.kt` | rola Call Screening – system sam uruchamia aplikację; przepuszcza połączenie bez zmian |
+| Odbiór SMS-ów | `SmsReceiver.kt` | sklejanie części wiadomości wieloczęściowej po nadawcy |

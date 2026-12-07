@@ -2,6 +2,19 @@
 
 CallBACK to system inteligentnej segregacji (triage) wiadomości przychodzących, klasyfikacji priorytetów oraz niezawodnego dostarczania powiadomień Push (FCM) z omijaniem trybu wyciszenia (DND) dla zdarzeń o statusie krytycznym oraz pilnowaniem SLA kontaktu zwrotnego.
 
+## Dokumentacja
+
+| Plik | Zawartość |
+|---|---|
+| [READAI.md](READAI.md) | jak system ma działać: problem, scenariusze, priorytety, przypomnienia, przypadki skrajne |
+| [ROADMAP.md](ROADMAP.md) | stan projektu: co zrobione, co do zrobienia (priorytety), kolejność, dziennik zmian |
+| [docs/FRONTEND.md](docs/FRONTEND.md) | aplikacja mobilna: ekrany, przepływ, wygląd, uruchomienie, znane braki |
+| [docs/NOTATKI-IMPLEMENTACYJNE.md](docs/NOTATKI-IMPLEMENTACYJNE.md) | problemy i rozwiązania, decyzje projektowe, ważne fragmenty kodu – materiał do pracy inżynierskiej |
+| [docs/API.md](docs/API.md) | endpointy REST i przykładowe żądania |
+| [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) | opis pakietów i klas backendu |
+| [docs/przeglad-kodu-2026-11-29.md](docs/przeglad-kodu-2026-11-29.md) | przegląd kodu: bezpieczeństwo, błędy logiki, rozbieżności |
+| [mobile/modules/callback-sensors/SPIKE.md](mobile/modules/callback-sensors/SPIKE.md) | prototyp odbioru SMS-ów i połączeń na Androidzie, instrukcja testu |
+
 ---
 
 ## 1. Konfiguracja Środowiska Bazodanowego i Kontenerów
@@ -69,7 +82,7 @@ spring.flyway.baseline-on-migrate=true
 
 #### Tabele utworzone w migracji V1:
 1. `users` – konta użytkowników, hashe haseł i role systemowe.
-2. `contacts` – baza zaufanych kontaktów powiązanych z użytkownikiem wraz z rolami priorytetowymi (`VIP`, `FAMILY`, `MANAGEMENT`, itd.).
+2. `contacts` – baza zaufanych kontaktów powiązanych z użytkownikiem wraz z rolami priorytetowymi (`NONE`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` – od migracji V2).
 3. `emergency_keywords` – słowa kluczowe podnoszące wagę alarmową wraz z obsługą wyrażeń regularnych (ochrona ReDoS).
 4. `notification_rules` – konfiguracja reguł powiadomień, profili wibracyjnych, kanałów audio i omijania DND.
 5. `incoming_messages` – historia przychodzących komunikatów wraz ze statusem i wyliczonym poziomem priorytetu.
@@ -91,6 +104,11 @@ plantuml uml/database_erd.puml
 ---
 
 ### 1.5. Uruchomienie Aplikacji Backendowej
+
+Aplikacja wymaga sekretu JWT w zmiennej środowiskowej `JWT_SECRET`, co najmniej 32 bajty. Bez niego nie wystartuje: domyślnego sekretu celowo nie ma. Przykład wygenerowania losowego sekretu w PowerShell:
+```powershell
+$env:JWT_SECRET = [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
+```
 
 Przed uruchomieniem upewnij się, że kontenery Docker pracują:
 ```bash
