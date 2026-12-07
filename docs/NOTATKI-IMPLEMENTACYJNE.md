@@ -112,6 +112,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
 
+### 2.10. Numer telefonu właściciela konta (2026-12-07)
+
+- Aplikacja operuje na numerach (SMS-y, połączenia), więc użytkownika identyfikuje w interfejsie jego numer, nie mail. Mail zostaje loginem.
+- Rejestracja wymaga `phoneNumber` z tą samą walidacją co kontakty. Migracja V4 dodaje `users.phone_number` jako kolumnę dopuszczającą NULL: konta sprzed migracji nie mają numeru i uzupełniają go przez `PUT /api/v1/users/me`.
+- Numer nie trafia do tokena JWT, tylko do `GET /api/v1/users/me`, bo inaczej po zmianie numeru stary token pokazywałby stary numer aż do wygaśnięcia.
+- Do zrobienia razem z P0-5: normalizacja do E.164 także dla numeru konta.
+
 ### 2.9. Aplikacja mobilna: konfiguracja jako pierwszy krok, bez bibliotek nawigacji (2026-12-07)
 
 - Po rejestracji użytkownik przechodzi **kontakty → słowa alarmowe → panel**. System bez ról i słów nic nie robi, więc konfiguracja jest częścią wejścia do aplikacji, a nie ukrytą zakładką.

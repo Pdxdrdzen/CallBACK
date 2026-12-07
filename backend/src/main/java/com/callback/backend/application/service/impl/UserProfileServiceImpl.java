@@ -1,0 +1,43 @@
+package com.callback.backend.application.service.impl;
+
+import com.callback.backend.application.dto.UpdateProfileRequest;
+import com.callback.backend.application.dto.UserProfileResponse;
+import com.callback.backend.application.service.UserProfileService;
+import com.callback.backend.infrastructure.persistence.entity.UserEntity;
+import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Odczyt i zmiana profilu zalogowanego użytkownika (na razie: numer telefonu).
+ */
+@Service
+@RequiredArgsConstructor
+public class UserProfileServiceImpl implements UserProfileService {
+
+    private final UserJpaRepository userJpaRepository;
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserProfileResponse getProfile(String userEmail) {
+        return toResponse(findUser(userEmail));
+    }
+
+    @Override
+    @Transactional
+    public UserProfileResponse updateProfile(String userEmail, UpdateProfileRequest request) {
+        UserEntity user = findUser(userEmail);
+        user.setPhoneNumber(request.phoneNumber().trim());
+        return toResponse(userJpaRepository.save(user));
+    }
+
+    private UserEntity findUser(String userEmail) {
+        return userJpaRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono użytkownika."));
+    }
+
+    private static UserProfileResponse toResponse(UserEntity user) {
+        return new UserProfileResponse(user.getEmail(), user.getPhoneNumber());
+    }
+}

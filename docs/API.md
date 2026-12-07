@@ -12,6 +12,15 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **Wymagane:** Ważne dane logowania w ciele żądania (zależnie od implementacji Fazy 1, zazwyczaj `email` i `password`).
 * **Akcja testowa:** Skopiuj wygenerowany token (bez cudzysłowów). W Postmanie w zakładce **Authorization** wybierz typ **Bearer Token** i wklej skopiowany ciąg w pole Token. Ten krok jest wymagany dla wszystkich poniższych żądań.
 
+**Rejestracja**
+* **URL:** `POST /api/v1/auth/register`
+* **Body:** `{"email": "jan@example.com", "password": "min8znakow", "phoneNumber": "+48 600 100 200"}` – numer wymagany od migracji V4, walidacja jak w kontaktach.
+* **Response (200):** `{"accessToken": "..."}`
+
+**Profil zalogowanego użytkownika**
+* `GET /api/v1/users/me` → `{"email": "jan@example.com", "phoneNumber": "+48 600 100 200"}` (`phoneNumber` = `null` dla kont sprzed V4)
+* `PUT /api/v1/users/me` z `{"phoneNumber": "600100200"}` → zmieniony profil; zły format = 400 z polem `fields.phoneNumber`.
+
 ## 1. Moduł Zarządzania Kontaktami (Faza 2.1)
 
 ### Dodawanie nowego kontaktu
