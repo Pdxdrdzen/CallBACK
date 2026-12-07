@@ -90,6 +90,18 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
 
+### 2.7. Poziomy słów kluczowych i „najsilniejsze słowo” (2026-12-07)
+
+- Było: waga 1–5, w punktacji mnożona ×10 i **sumowana** – trzy słowa o wadze 5 dawały 150 pkt, więcej niż jakakolwiek rola. Spam „pilne pilne pomocy” od obcej osoby przebiłby wiadomość od babci.
+- Jest: użytkownik wybiera poziom (MEDIUM / HIGH / HIGHEST = 25 / 40 / 55), a `KeywordMatchStrategy` bierze **maksimum** z dopasowanych słów. Punkty są w kolumnie `weight`, więc schemat się nie zmienia; migracja V3 przelicza stare wagi i dodaje CHECK.
+- API przyjmuje poziom (`level`), a nie liczbę – aplikacja nie musi znać punktacji, a zmiana kalibracji nie wymaga zmian we frontendzie.
+
+### 2.8. Czytelne błędy API (2026-12-07)
+
+- Bez obsługi wyjątków każdy błąd walidacji czy duplikat kończył się kodem 500, a przez zabezpieczenia Spring Security często 403 – aplikacja nie mogła powiedzieć użytkownikowi, co poszło nie tak.
+- `ApiExceptionHandler` (`@RestControllerAdvice`) zwraca `{"message": ..., "fields": {...}}` z kodem 400; komunikaty z adnotacji walidacyjnych idą prosto na ekran.
+- Uproszczenie do poprawy (P1-7): brak rozróżnienia 404 / 409.
+
 ### 2.6. Role kontaktów według poziomu, punkty w konfiguracji (2026-12-05, F1)
 
 - Stare role opisywały **relację** (FAMILY, MANAGEMENT, CLIENT, STANDARD), co nie mówi, jak ważna jest wiadomość: rodzina bywa mniej pilna niż przełożony i odwrotnie. Nowe role opisują **poziom** (NONE–CRITICAL) – użytkownik wprost decyduje, jak traktować zwykłą wiadomość od tej osoby.

@@ -3,6 +3,7 @@ package com.callback.backend.application.service.impl;
 import com.callback.backend.application.dto.CreateKeywordRequest;
 import com.callback.backend.application.dto.KeywordResponse;
 import com.callback.backend.application.service.KeywordService;
+import com.callback.backend.domain.model.KeywordLevel;
 import com.callback.backend.infrastructure.persistence.entity.KeywordEntity;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.KeywordJpaRepository;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -22,6 +24,7 @@ public class KeywordServiceImpl implements KeywordService {
     private final UserJpaRepository userRepository;
 
     private static final String NO_USER="Nie znaleziono użytkownika";
+    private static final Locale POLISH = Locale.forLanguageTag("pl");
 
     @Override
     @Transactional
@@ -29,7 +32,7 @@ public class KeywordServiceImpl implements KeywordService {
         UserEntity user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException(NO_USER));
 
-        String normalizedWord = request.keyword().trim().toLowerCase();
+        String normalizedWord = request.keyword().trim().toLowerCase(POLISH);
 
         if (keywordRepository.existsByUserIdAndKeywordIgnoreCase(user.getId(), normalizedWord)) {
             throw new IllegalArgumentException("To słowo kluczowe już istnieje.");
@@ -38,7 +41,7 @@ public class KeywordServiceImpl implements KeywordService {
         KeywordEntity keyword = KeywordEntity.builder()
                 .user(user)
                 .keyword(normalizedWord)
-                .weight(request.weight())
+                .weight(request.level().points())
                 .build();
 
         return mapToResponse(keywordRepository.save(keyword));
@@ -67,6 +70,10 @@ public class KeywordServiceImpl implements KeywordService {
     }
 
     private KeywordResponse mapToResponse(KeywordEntity entity) {
-        return new KeywordResponse(entity.getId(), entity.getKeyword(), entity.getWeight());
+        return new KeywordResponse(
+                entity.getId(),
+                entity.getKeyword(),
+                KeywordLevel.fromPoints(entity.getWeight()),
+                entity.getWeight());
     }
 }

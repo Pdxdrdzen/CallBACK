@@ -134,8 +134,9 @@ Warunek wstępny: na `main` musi być potok przetwarzania i konfiguracja RabbitM
 | `callBACK-rabbtmq-config` (`b1abe30`, „wip”) | RabbitMQ, FCM, publikowanie Outbox | tylko lokalnie |
 
 Zmiany w etapach 2–4 wynikające ze wstawki:
-- **Etap 3:** migracja V2 jest już zajęta przez F1, więc E.164 / UNIQUE / typ zdarzenia idą jako **V3**; role są już zrobione.
-- **Etap 4 (P0-7):** zostaje poziom słów kluczowych 25/40/55, najsilniejsze słowo zamiast sumy i opcja nieznanych numerów; punkty ról zrobione w F1.
+- **Etap 3:** migracje V2 (role) i V3 (poziomy słów) są zajęte, więc E.164 / UNIQUE / typ zdarzenia idą jako **V4**.
+- **Etap 4 (P0-7):** zostaje tylko opcja „słowa od nieznanych numerów”; punkty ról (F1), poziomy słów 25/40/55 i „najsilniejsze słowo zamiast sumy” są zrobione (2026-12-07).
+- **Etap 2 (P1-7):** podstawowy `ApiExceptionHandler` jest; zostaje rozróżnienie 404 / 409 (własne wyjątki zamiast `IllegalArgumentException`).
 
 ### 3.2. Kolejność etapów
 
@@ -171,6 +172,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-07 | Backend pod frontend (branch `callBACK-api-pod-frontend`): poziomy słów kluczowych MEDIUM / HIGH / HIGHEST = 25 / 40 / 55 zamiast wagi 1–5 (`KeywordLevel`, migracja V3 z CHECK), w punktacji liczy się tylko najsilniejsze słowo (część P0-7), `ApiExceptionHandler` zwraca `{message, fields}` z kodem 400 zamiast 500/403 (część P1-7), `KeywordMatchStrategyTest` (5 testów). Kolejna wolna migracja: V4 (E.164 / UNIQUE / model zdarzenia). |
 | 2026-12-05 | F1 zrobione (branch `callBACK-role-kontaktow`): role NONE–CRITICAL, punkty 0/10/25/50/80 z konfiguracji, migracja V2 (FAMILY→HIGH, MANAGEMENT/CLIENT→MEDIUM, STANDARD→LOW, CHECK na wartości), `ContactRoleStrategyTest` (8 testów). Zaktualizowane README, API.md, ARCHITEKTURA.md, READAI §7.2. Do sprawdzenia: migracja na PostgreSQL. |
 | 2026-12-05 | Nowy dokument `docs/NOTATKI-IMPLEMENTACYJNE.md` (materiał do pracy): problemy z testu na telefonie, środowiska i wymagań, decyzje projektowe, ważne fragmenty kodu. Uzupełniany przy każdym zadaniu. |
 | 2026-12-05 | F0 / etap 0 zrobione: usunięto zagnieżdżone repo `mobile/.git` (jeden commit startowy create-expo-app, bez zdalnego repo), `mobile/` śledzone w głównym repo razem z prototypem `callback-sensors` i wynikami testu w `SPIKE.md`. |
