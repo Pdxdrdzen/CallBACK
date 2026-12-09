@@ -133,9 +133,13 @@ Warunek wstępny: na `main` musi być potok przetwarzania i konfiguracja RabbitM
 | Branch | Zawartość | Stan 2026-12-09 |
 |---|---|---|
 | `callBACK-lancuch-odpowiedzialnosci-dla-potoku-wejsciowego` | potok, `IngestionController`, Outbox | ✅ przeniesiony na `main` i scalony (PR #6); po scaleniu poprawiony w `callBACK-boot4-po-scaleniu` |
-| `callBACK-rabbtmq-config` (`b1abe30`, „wip”) | RabbitMQ, FCM, publikowanie Outbox | tylko lokalnie, stoi na starej wersji brancha z potokiem – przy przenoszeniu na `main` pilnować Spring Boot 4.1.1 |
+| `callBACK-rabbtmq-config` | RabbitMQ, FCM, publikowanie Outbox | ✅ scalony (PR #9); po scaleniu poprawiony w `callBACK-rabbitmq-jackson3` (Jackson 3, konwerter, DLQ) |
 
-**P0-3 jest odblokowane** (potok na `main`); RabbitMQ potrzebny dopiero w etapie 6.
+**P0-3 jest odblokowane.** Pełna ścieżka działa: `/ingestion/messages` → potok → Outbox → RabbitMQ → konsument → FCM (dry-run bez klucza Firebase).
+
+Znane braki po scaleniu RabbitMQ (do P0-6 / etapu 6):
+- payload zdarzenia w Outbox ma tylko `score`, `priority`, `messageId`, `recipientUserId` – push pokazuje nadawcę „Nieznany” i pustą treść;
+- `OutboxEventPublisher` używa `Confirm.isAck()`, oznaczonego w Spring AMQP 4 do usunięcia.
 
 Zmiany w etapach 2–4 wynikające ze wstawki:
 - **Etap 3:** P0-5 (E.164 + UNIQUE) zrobione jako V5 i V6 (2026-12-09). Model zdarzenia (P0-6) idzie jako **V7**. `ContactLookupStep` korzysta z `ContactMatcher.findBySender` (2026-12-09).
@@ -176,6 +180,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-09 | Poprawka po scaleniu PR #9 (RabbitMQ), branch `callBACK-rabbitmq-jackson3`: `main` się nie kompilował – kod RabbitMQ był pod Jacksona 2 (`com.fasterxml.jackson.databind`, `Jackson2JsonMessageConverter`), a Spring Boot 4 ma Jacksona 3 (`tools.jackson.databind`, `JacksonJsonMessageConverter`). Konwerter z `setAlwaysConvertToInferredType(true)` (konsument odrzucał `ObjectNode` spoza zaufanych pakietów). `default-requeue-rejected=false` – wiadomość z błędem idzie do DLQ zamiast wracać w pętli (było 813 prób w kilka sekund). W testach listenery RabbitMQ nie startują (`auto-startup=false`). Testy: 50; sprawdzona pełna ścieżka do FCM dry-run na PostgreSQL i RabbitMQ. |
 | 2026-12-09 | Poprawka po scaleniu PR #6 (potok) i #7 (P0-5), branch `callBACK-boot4-po-scaleniu`: `main` się nie kompilował – przeniesienie potoku obniżyło Spring Boot do 3.3.5, a P0-5 dodał `spring-boot-starter-flyway`, którego w Boot 3 nie ma. Powrót do Spring Boot 4.1.1 (startery `webmvc` i testowe Boot 4). `ContactLookupStep` szuka nadawcy przez `ContactMatcher` (E.164), test `ContactLookupStepTest`. Testy: 50; aplikacja z potokiem startuje na PostgreSQL 15 z migracjami V1–V6. P0-3 odblokowane. |
 | 2026-12-09 | P0-5 (branch `callBACK-p0-5-numery-e164`): numery w E.164 (libphonenumber 9.0.44, domyślny region PL) w kontaktach, rejestracji i profilu; `ContactMatcher` do dopasowania nadawcy; `InvalidFieldException` → błąd pod polem `phoneNumber`; duplikat numeru sprawdzany też przy edycji; migracja V5 w Javie (normalizacja, scalanie duplikatów: zostaje najmocniejsza rola, przy remisie najstarszy) i V6 (`UNIQUE`). **Naprawiony błąd:** w Spring Boot 4 Flyway nie startował z samym `flyway-core` – migracje nigdy nie uruchamiały się przy `bootRun`; teraz `spring-boot-starter-flyway`. Migracje V1–V6 sprawdzone na PostgreSQL 15 na osobnej bazie testowej z danymi w różnych formatach. Testy: 48. Kolejna wolna migracja: V7. |
 | 2026-12-07 | Numer telefonu konta (branch `callBACK-numer-telefonu-konta`): pole `phoneNumber` w rejestracji (wymagane, ta sama walidacja co w kontaktach), migracja V4 `users.phone_number` (NULL dla starych kont), `GET` / `PUT /api/v1/users/me`, `UserProfileServiceImplTest` (4 testy, razem 25). Powód: aplikacja pokazuje u góry numer zamiast maila. Kolejna wolna migracja: V5. |
