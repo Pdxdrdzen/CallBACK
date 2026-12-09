@@ -1,5 +1,6 @@
 package com.callback.backend.infrastructure.web;
 
+import com.callback.backend.common.exception.InvalidFieldException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +44,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiError> handleUnreadable(Exception ex) {
         return ResponseEntity.badRequest().body(ApiError.of("Niepoprawny format danych"));
+    }
+
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ApiError> handleInvalidField(InvalidFieldException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiError(ex.getMessage(), Map.of(ex.getField(), ex.getMessage())));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

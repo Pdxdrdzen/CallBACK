@@ -21,6 +21,8 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * `GET /api/v1/users/me` → `{"email": "jan@example.com", "phoneNumber": "+48 600 100 200"}` (`phoneNumber` = `null` dla kont sprzed V4)
 * `PUT /api/v1/users/me` z `{"phoneNumber": "600100200"}` → zmieniony profil; zły format = 400 z polem `fields.phoneNumber`.
 
+**Numery telefonów (od 2026-12-09, P0-5):** w kontaktach, rejestracji i profilu numer można podać w dowolnym typowym zapisie („600 100 200”, „+48 600-100-200”, „0048600100200”). Serwer zapisuje go i zwraca w formacie E.164 (`+48600100200`); numer bez prefiksu kraju jest traktowany jako polski. Nierozpoznany numer albo numer, który użytkownik ma już w kontaktach, daje 400 z `{"message": ..., "fields": {"phoneNumber": ...}}`.
+
 ## 1. Moduł Zarządzania Kontaktami (Faza 2.1)
 
 ### Dodawanie nowego kontaktu

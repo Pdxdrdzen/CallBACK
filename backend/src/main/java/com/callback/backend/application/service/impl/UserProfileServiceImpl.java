@@ -3,6 +3,7 @@ package com.callback.backend.application.service.impl;
 import com.callback.backend.application.dto.UpdateProfileRequest;
 import com.callback.backend.application.dto.UserProfileResponse;
 import com.callback.backend.application.service.UserProfileService;
+import com.callback.backend.common.phone.PhoneNumbers;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     @Transactional
     public UserProfileResponse updateProfile(String userEmail, UpdateProfileRequest request) {
         UserEntity user = findUser(userEmail);
-        user.setPhoneNumber(request.phoneNumber().trim());
+        user.setPhoneNumber(PhoneNumbers.requireE164(request.phoneNumber()));
         return toResponse(userJpaRepository.save(user));
     }
 

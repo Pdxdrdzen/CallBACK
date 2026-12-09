@@ -4,6 +4,7 @@ import com.callback.backend.application.dto.AuthResponse;
 import com.callback.backend.application.dto.LoginRequest;
 import com.callback.backend.application.dto.RegisterRequest;
 import com.callback.backend.application.service.AuthService;
+import com.callback.backend.common.phone.PhoneNumbers;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
 
@@ -33,7 +34,7 @@ public class AuthServiceImpl implements AuthService {
         UserEntity user = UserEntity.builder()
                 .email(request.email())
                 .passwordHash(passwordEncoder.encode(request.password()))
-                .phoneNumber(request.phoneNumber().trim())
+                .phoneNumber(PhoneNumbers.requireE164(request.phoneNumber()))
                 .role("STANDARD")
                 .build();
 
