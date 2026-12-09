@@ -33,6 +33,7 @@ public class AuthServiceImpl implements AuthService {
         UserEntity user = UserEntity.builder()
                 .email(request.email())
                 .passwordHash(passwordEncoder.encode(request.password()))
+                .phoneNumber(request.phoneNumber().trim())
                 .role("STANDARD")
                 .build();
 

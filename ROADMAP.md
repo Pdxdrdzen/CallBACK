@@ -2,7 +2,7 @@
 
 Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Problemy, decyzje i ważny kod trafiają dodatkowo do [docs/NOTATKI-IMPLEMENTACYJNE.md](docs/NOTATKI-IMPLEMENTACYJNE.md). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
 
-**Stan na:** 2026-12-05
+**Stan na:** 2026-12-07
 **Zasada pracy:** jedno zadanie = jeden branch od `main` (np. `callBACK-p0-4-sekret-jwt`), potem commit, push i PR.
 
 Priorytety:
@@ -34,6 +34,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Kontakty i słowa | CRUD z kontrolą właściciela rekordu (ochrona przed IDOR) | `ContactServiceImpl`, `KeywordServiceImpl` |
 | Mobile – prototyp | lokalny moduł Expo w Kotlinie (SMS, stan połączeń, filtrowanie połączeń, odczyt powiadomień) i ekran testowy; kompiluje się do APK i działa na Redmi Note 7 (test 2026-11-30) | `mobile/modules/callback-sensors/`, `mobile/App.js` |
 | Aplikacja mobilna (wstępna) | logowanie/rejestracja, konfiguracja kontaktów i słów przy pierwszym uruchomieniu, panel, zakładki Kontakty / Słowa / Telefon; token w expo-secure-store; sprawdzone na Redmi Note 7 z backendem na H2 | mobile/App.js, mobile/src/, docs/FRONTEND.md |
+| Numer telefonu konta | rejestracja wymaga numeru; `GET` / `PUT /api/v1/users/me` zwraca i zmienia numer; migracja V4 (kolumna dopuszcza NULL dla starych kont); 4 testy | `UserController`, `UserProfileServiceImpl`, `V4__user_phone_number.sql` |
 | Repozytorium | aplikacja mobilna śledzona w głównym repo (bez zagnieżdżonego `.git`); build modułu natywnego w `.gitignore` | `mobile/` |
 
 ---
@@ -135,7 +136,7 @@ Warunek wstępny: na `main` musi być potok przetwarzania i konfiguracja RabbitM
 | `callBACK-rabbtmq-config` (`b1abe30`, „wip”) | RabbitMQ, FCM, publikowanie Outbox | tylko lokalnie |
 
 Zmiany w etapach 2–4 wynikające ze wstawki:
-- **Etap 3:** migracje V2 (role) i V3 (poziomy słów) są zajęte, więc E.164 / UNIQUE / typ zdarzenia idą jako **V4**.
+- **Etap 3:** migracje V2 (role), V3 (poziomy słów) i V4 (numer telefonu konta) są zajęte, więc E.164 / UNIQUE / typ zdarzenia idą jako **V5**. Normalizacja E.164 powinna objąć też `users.phone_number`.
 - **Etap 4 (P0-7):** zostaje tylko opcja „słowa od nieznanych numerów”; punkty ról (F1), poziomy słów 25/40/55 i „najsilniejsze słowo zamiast sumy” są zrobione (2026-12-07).
 - **Etap 2 (P1-7):** podstawowy `ApiExceptionHandler` jest; zostaje rozróżnienie 404 / 409 (własne wyjątki zamiast `IllegalArgumentException`).
 
@@ -173,6 +174,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-07 | Numer telefonu konta (branch `callBACK-numer-telefonu-konta`): pole `phoneNumber` w rejestracji (wymagane, ta sama walidacja co w kontaktach), migracja V4 `users.phone_number` (NULL dla starych kont), `GET` / `PUT /api/v1/users/me`, `UserProfileServiceImplTest` (4 testy, razem 25). Powód: aplikacja pokazuje u góry numer zamiast maila. Kolejna wolna migracja: V5. |
 | 2026-12-07 | Wstępny frontend (branch `callBACK-mobile-wstepny-frontend`): F2–F4 zrobione. Logowanie i rejestracja, konfiguracja kontaktów → słów alarmowych przy pierwszym uruchomieniu, panel, zakładki. Paleta papier / butelkowa zieleń / terakota, typografia szeryf + monospace, bez ikon. Logo i ikona aplikacji „cB”. Nowe zależności: `expo-secure-store`, `react-native-safe-area-context`. Opis w `docs/FRONTEND.md`. **Wstawka frontendowa zakończona – następny krok: punkt powrotu do backendu (etap 2, P0-3).** |
 | 2026-12-07 | Backend pod frontend (branch `callBACK-api-pod-frontend`): poziomy słów kluczowych MEDIUM / HIGH / HIGHEST = 25 / 40 / 55 zamiast wagi 1–5 (`KeywordLevel`, migracja V3 z CHECK), w punktacji liczy się tylko najsilniejsze słowo (część P0-7), `ApiExceptionHandler` zwraca `{message, fields}` z kodem 400 zamiast 500/403 (część P1-7), `KeywordMatchStrategyTest` (5 testów). Kolejna wolna migracja: V4 (E.164 / UNIQUE / model zdarzenia). |
 | 2026-12-05 | F1 zrobione (branch `callBACK-role-kontaktow`): role NONE–CRITICAL, punkty 0/10/25/50/80 z konfiguracji, migracja V2 (FAMILY→HIGH, MANAGEMENT/CLIENT→MEDIUM, STANDARD→LOW, CHECK na wartości), `ContactRoleStrategyTest` (8 testów). Zaktualizowane README, API.md, ARCHITEKTURA.md, READAI §7.2. Do sprawdzenia: migracja na PostgreSQL. |

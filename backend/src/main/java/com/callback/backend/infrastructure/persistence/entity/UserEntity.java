@@ -36,6 +36,9 @@ public class UserEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    @Column(name = "phone_number", length = 30)
+    private String phoneNumber;
+
     @Column(nullable = false, length = 50)
     private String role;
 
