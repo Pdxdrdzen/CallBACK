@@ -1,6 +1,6 @@
 package com.callback.backend.application.pipeline;
 
-import com.callback.backend.application.dto.IncomingMessageCommand;
+import com.callback.backend.application.dto.IncomingEventCommand;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -18,11 +18,14 @@ public class MessageIngestionPipeline {
                 .toList();
     }
 
-    public MessageProcessingContext execute(UUID recipientUserId, IncomingMessageCommand command) {
+    public MessageProcessingContext execute(UUID recipientUserId, IncomingEventCommand command) {
         MessageProcessingContext context = new MessageProcessingContext();
         context.setRecipientUserId(recipientUserId);
-        context.setSenderIdentifier(command.senderIdentifier());
-        context.setRawPayload(command.rawContent());
+        context.setEventId(command.eventId());
+        context.setEventType(command.type());
+        context.setOccurredAt(command.occurredAt());
+        context.setSenderIdentifier(command.sender() == null ? "" : command.sender().strip());
+        context.setRawPayload(command.type().hasContent() ? command.content() : null);
 
         for (IngestionPipelineStep step : steps) {
             step.process(context);

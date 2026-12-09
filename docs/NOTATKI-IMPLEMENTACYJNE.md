@@ -135,6 +135,20 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
 
+### 2.14. Model zdarzenia i idempotencja po `eventId` (2026-12-09, P0-6)
+
+- **Kształt:** według READAI §6 – `eventId`, `type`, `sender`, `content`, `occurredAt`. Endpoint zmieniony z `/ingestion/messages` na `/ingestion/events`, bo przyjmuje też połączenia; aplikacja mobilna jeszcze go nie używała, więc bez okresu przejściowego.
+- **Typy jako enum z zachowaniem:** `EventType` ma flagi `classified` (SMS, MISSED_CALL) i `hasContent` (tylko SMS). Kroki potoku pytają typ, zamiast porównywać nazwy – dodanie typu nie wymaga zmian w krokach. ANSWERED_CALL i OUTGOING_CALL są zapisywane bez priorytetu i bez wpisu Outbox; posłużą do automatycznego zamykania przypomnień (READAI §8).
+- **Idempotencja:** `eventId` nadaje telefon, bo to on ponawia wysyłkę (brak sieci, brak odpowiedzi serwera, lokalny alarm z READAI §8.6). Dwie warstwy:
+  1. `EventIngestionService` sprawdza, czy zdarzenie już jest, i zwraca jego pierwotny wynik ze statusem `DUPLICATE` (200, nie błąd – telefon traktuje to jako potwierdzenie);
+  2. `UNIQUE (recipient_user_id, event_id)` w bazie zatrzymuje dwie równoczesne wysyłki, które obie minęły sprawdzenie. `saveAndFlush` sprawia, że naruszenie wychodzi w kroku potoku jako `DataIntegrityViolationException`, a nie przy commicie; serwis łapie je i zwraca `DUPLICATE`.
+- **Dlaczego UNIQUE per użytkownik, a nie globalnie:** `eventId` pochodzi od klienta. Globalny klucz pozwoliłby jednemu użytkownikowi „zająć” identyfikator i zablokować zdarzenie innego (test `sameEventIdFromAnotherUserIsNotADuplicate`).
+- **Wynik zapisany przy zdarzeniu:** nowa kolumna `priority_score`, żeby odpowiedź na duplikat była identyczna z pierwszą, a historia pokazywała punkty.
+- **Prywatność (READAI §10):** payload Outbox ma `messageId`, `eventId`, `recipientUserId`, `type`, `priority`, `score` – bez nadawcy i treści SMS-a. Treść aplikacja pobierze po uwierzytelnieniu. Wcześniej rozważane dopisanie nadawcy i treści do payloadu odrzucone jako sprzeczne z READAI.
+- **Migracja V7:** stare wiersze to SMS-y bez `eventId` z telefonu – dostają `gen_random_uuid()`, typ `SMS` i `occurred_at = created_at`; dopiero potem `NOT NULL`. Sprawdzone na PostgreSQL na bazie z istniejącym SMS-em.
+- **Długi SMS:** obcinany do 2000 znaków w `SanitizationStep` (READAI §9), zarówno treść surowa, jak i oczyszczona – baza nie przyjmie dowolnie dużego tekstu.
+- **Do pracy:** rozdział o niezawodności – idempotentne API jako warunek bezpiecznych ponowień (at-least-once po stronie telefonu, exactly-once w efekcie po stronie serwera).
+
 ### 2.13. Odbiorca zdarzenia wyłącznie z tokena (2026-12-09, P0-3)
 
 - **Luka:** `POST /api/v1/ingestion/messages` przyjmował `recipientUserId` w JSON-ie. Każdy zalogowany użytkownik mógł więc wstrzyknąć wiadomość – a przez to alarm CRITICAL – na telefon innej osoby, znając tylko jej UUID. To klasyczny błąd typu *Broken Object Level Authorization* (OWASP API1) – ten sam rodzaj, przed którym CRUD kontaktów i słów był chroniony od początku.
