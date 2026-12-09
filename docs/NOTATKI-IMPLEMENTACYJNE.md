@@ -13,6 +13,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.14. Flyway w Spring Boot 4 nie uruchamiał migracji (2026-12-09)
+
+- **Problem:** pierwsze uruchomienie aplikacji na pustej bazie PostgreSQL kończyło się `Schema validation: missing table [contacts]`. W logu nie było ani jednej linii Flyway. Wspólna baza deweloperska była na V1 tylko dlatego, że ktoś uruchomił kiedyś ręcznie `gradlew flywayMigrate`.
+- **Przyczyna:** w Spring Boot 4 automatyczna konfiguracja Flyway została przeniesiona z `spring-boot-autoconfigure` do osobnego modułu `spring-boot-flyway`. Sama zależność `org.flywaydb:flyway-core` (wystarczająca w Boot 3) już nie uruchamia migracji przy starcie. Testy tego nie wykryły, bo działają na H2 z `ddl-auto=create-drop` i wyłączonym Flyway.
+- **Rozwiązanie:** `implementation 'org.springframework.boot:spring-boot-starter-flyway'` zamiast `flyway-core`. Po zmianie migracje V1–V6 przeszły na PostgreSQL 15.
+- **Wniosek do pracy:** testy na H2 nie sprawdzają migracji ani zgodności schematu z encjami. Argument za P2-8 (Testcontainers z prawdziwym PostgreSQL).
+
 ### 1.13. Build natywny: ścieżka dłuższa niż 260 znaków (2026-12-07)
 
 - **Problem:** po dodaniu `react-native-safe-area-context` build pada w `buildCMakeDebug[arm64-v8a]`: ninja zgłasza „Filename longer than 260 characters” dla plików wygenerowanych przez codegen.
@@ -111,6 +118,16 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
+
+### 2.12. Numery telefonów w E.164 (2026-12-09, P0-5)
+
+- **Problem:** ten sam numer przychodzi w różnych postaciach: w kontaktach „600 100 300”, w SMS-ie „+48600100300”, czasem „0048…”. Porównanie napisów nie dopasuje nadawcy do kontaktu, więc babcia z rolą CRITICAL byłaby „nieznanym numerem” (0 pkt).
+- **Rozwiązanie:** każdy numer zapisywany i wyszukiwany w formacie E.164 (`+48600100300`) przez bibliotekę Google libphonenumber. Jedna funkcja (`PhoneNumbers.toE164`) służy do zapisu kontaktu, numeru konta, dopasowania nadawcy (`ContactMatcher`) i migracji danych, więc wszystkie miejsca liczą to samo.
+- Numer bez prefiksu kraju = polski. Sprawdzamy tylko, czy numer jest *możliwy* (długość), a nie czy jest *przydzielony*: zbyt surowa walidacja odrzuciłaby nowy zakres numerów, a skutkiem byłby kontakt, którego nie da się dodać.
+- Nadawca z literami („Orange”, „mBank”) albo krótki numer usługi nie jest numerem, więc nie pasuje do żadnego kontaktu. Bez tej reguły biblioteka zamieniłaby litery na cyfry jak na klawiaturze telefonu.
+- **Migracja danych w Javie (V5), nie w SQL:** formatów numerów nie da się rzetelnie rozpoznać wyrażeniami w SQL, a migracja w Javie używa tej samej funkcji co aplikacja. Po normalizacji mogą powstać duplikaty („600100300” i „+48 600 100 300”). Zostaje kontakt z najmocniejszą rolą, przy remisie najstarszy, bo pomyłka w drugą stronę osłabiłaby alarm. Dopiero potem V6 zakłada `UNIQUE (user_id, phone_number)`. Logika scalania (`plan`) jest czystą funkcją z testami.
+- Błąd numeru i duplikat zwracają `fields.phoneNumber` (`InvalidFieldException`), więc aplikacja pokazuje komunikat pod polem.
+- **Do pracy:** rozdział o modelu danych; przykład, dlaczego normalizacja jest warunkiem poprawnej klasyfikacji (scenariusz S1 nie działa bez niej).
 
 ### 2.10. Numer telefonu właściciela konta (2026-12-07)
 

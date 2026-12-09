@@ -2,7 +2,7 @@
 
 Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Problemy, decyzje i ważny kod trafiają dodatkowo do [docs/NOTATKI-IMPLEMENTACYJNE.md](docs/NOTATKI-IMPLEMENTACYJNE.md). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
 
-**Stan na:** 2026-12-07
+**Stan na:** 2026-12-09
 **Zasada pracy:** jedno zadanie = jeden branch od `main` (np. `callBACK-p0-4-sekret-jwt`), potem commit, push i PR.
 
 Priorytety:
@@ -20,7 +20,8 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Obszar | Co jest | Gdzie |
 |---|---|---|
 | Środowisko | Docker Compose: PostgreSQL 15 i RabbitMQ z panelem, własna sieć, healthchecki, limity pamięci, wolumeny | `docker-compose.yml` |
-| Baza | Flyway z migracją V1 (7 tabel, indeksy, klucze obce), Hibernate w trybie `validate` | `backend/src/main/resources/db/migration/V1__init_schema.sql` |
+| Baza | Flyway V1–V6 uruchamiany przy starcie aplikacji (`spring-boot-starter-flyway`), Hibernate w trybie `validate`; V1–V6 sprawdzone na PostgreSQL 15 (2026-12-09) | `backend/src/main/resources/db/migration/`, `backend/src/main/java/db/migration/` |
+| Numery telefonów (P0-5) | E.164 (libphonenumber, domyślnie PL) przy zapisie kontaktu, rejestracji i zmianie profilu; `ContactMatcher` szuka nadawcy po tym samym formacie; duplikat numeru = 400 z `fields.phoneNumber`; migracja V5 (Java) normalizuje stare dane i scala duplikaty, V6 dodaje `UNIQUE (user_id, phone_number)`; 23 testy | `common/phone/PhoneNumbers.java`, `ContactMatcher`, `V5__normalize_phone_numbers.java`, `V6__contacts_unique_phone.sql` |
 | Hasła | BCrypt z siłą 12 | `config/SecurityConfig.java` |
 | Role kontaktów (F1) | NONE / LOW / MEDIUM / HIGH / CRITICAL = 0 / 10 / 25 / 50 / 80 pkt, nieznany numer 0; punkty w konfiguracji `callback.priority.*`; migracja V2 przenosi stare role i dodaje CHECK; 8 testów | `domain/model/PriorityRole.java`, `config/PriorityScoringProperties.java`, `ContactRoleStrategy`, `V2__contact_roles_by_level.sql` |
 | Sekret JWT (P0-4) | tylko ze zmiennej `JWT_SECRET`, bez wartości domyślnej; brak albo mniej niż 32 bajty UTF-8 = aplikacja nie startuje; klucz liczony raz; 7 testów jednostkowych | `infrastructure/security/JwtService.java`, `JwtServiceTest` |
@@ -48,7 +49,6 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | P0-1 | Dokończyć test na telefonie (większość zrobiona 2026-11-30, wyniki w `SPIKE.md`): SMS przy zamkniętej aplikacji **z włączonym Autostartem**, SMS wieloczęściowy, numer zastrzeżony, połączenie wychodzące; po P0-2 – czy odczyt `CallLog` podaje numer i typ (MISSED / REJECTED) | brakuje odpowiedzi, czy SMS-y docierają do zamkniętej aplikacji | mobile |
 | P0-2 | Uprościć prototyp według wyników testu: usunąć RCB (`CellBroadcastProbeReceiver`, `RECEIVE_EMERGENCY_BROADCAST`, klasyfikacja „cellbroadcast”) i odczyt powiadomień (D); **zostawić C** (jedyne źródło działające bez Autostartu); po przejściu B do IDLE odczytać ostatni wpis `CallLog` (numer, typ MISSED / REJECTED / INCOMING / OUTGOING, czas trwania) – to daje też połączenia wychodzące | B nie podaje numeru na MIUI, D zmienia treść SMS-ów, RCB poza zakresem | mobile |
 | P0-3 | Odbiorca zdarzenia brany z tokena, nie z JSON-a | dziś każdy zalogowany może wstrzyknąć wiadomość innemu użytkownikowi | backend |
-| P0-5 | Normalizacja numerów do E.164 (libphonenumber) przy zapisie i wyszukiwaniu, ograniczenie `UNIQUE (user_id, phone_number)` (migracja V2) | bez tego kontakty się nie dopasowują i rola nie działa | backend |
 | P0-6 | Model zdarzenia: `eventId`, `type` (SMS / MISSED_CALL / ANSWERED_CALL / OUTGOING_CALL), treść opcjonalna dla połączeń, `occurredAt`; deduplikacja po `eventId` | połączenia nie mają treści, a dziś `rawContent` jest wymagane | backend |
 | P0-7 | (Role i ich punkty – przeniesione do F1, sekcja 3.1.) Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
 | P0-8 | Dopasowanie słów: całe słowa, `Locale("pl")`, interpunkcja, odmiana / dopasowanie po początku słowa, ignorowanie polskich znaków („pomoz” = „pomóż”, „ł” zamieniane osobno) | „pilne” pasuje do „niepilne”, a „pomoc” nie pasuje do „pomóż” | backend |
@@ -115,7 +115,7 @@ Etapy są ułożone tak, żeby każdy kończył się czymś działającym i nie 
 | Krok | Zawartość | Branch | Uwagi |
 |---|---|---|---|
 | ~~F0~~ ✅ | Etap 0: `mobile/` w głównym repo – usunąć wewnętrzne `mobile/.git` (jeden automatyczny commit z create-expo-app, bez zdalnego repo), zacommitować aplikację i prototyp czujników | `callBACK-etap0-mobile-w-repo` | zrobione 2026-12-05 |
-| ~~F1~~ ✅ | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | zrobione 2026-12-05; migracja V2 niesprawdzona na PostgreSQL (Docker nie działał) |
+| ~~F1~~ ✅ | Backend, mały wycinek P0-7: role kontaktów NONE / LOW / MEDIUM / HIGH / CRITICAL zamiast FAMILY / MANAGEMENT / CLIENT / STANDARD (enum + migracja V2) i punkty 0/10/25/50/80 w `ContactRoleStrategy` | `callBACK-role-kontaktow` | zrobione 2026-12-05; migracja V2 sprawdzona na PostgreSQL 2026-12-09 |
 | ~~F2~~ ✅ | P1-9 w wersji minimalnej: klient API, logowanie i rejestracja, token w `SecureStore`, nawigacja zakładkami bez biblioteki | `callBACK-mobile-wstepny-frontend` | zrobione 2026-12-07; bez refresh tokenów (P1-8) |
 | ~~F3~~ ✅ | P1-11 w wersji minimalnej: kontakty (lista, dodaj, edytuj, usuń, rola) i słowa kluczowe (lista, dodaj, usuń, poziom), konfiguracja przy pierwszym uruchomieniu, panel główny | `callBACK-mobile-wstepny-frontend` | zrobione 2026-12-07; opis w `docs/FRONTEND.md` |
 | ~~F4~~ ✅ | Zakładka „Telefon” z prototypem (uprawnienia, podgląd SMS-ów i połączeń) | `callBACK-mobile-wstepny-frontend` | zrobione 2026-12-07; tylko podgląd lokalny |
@@ -136,7 +136,7 @@ Warunek wstępny: na `main` musi być potok przetwarzania i konfiguracja RabbitM
 | `callBACK-rabbtmq-config` (`b1abe30`, „wip”) | RabbitMQ, FCM, publikowanie Outbox | tylko lokalnie |
 
 Zmiany w etapach 2–4 wynikające ze wstawki:
-- **Etap 3:** migracje V2 (role), V3 (poziomy słów) i V4 (numer telefonu konta) są zajęte, więc E.164 / UNIQUE / typ zdarzenia idą jako **V5**. Normalizacja E.164 powinna objąć też `users.phone_number`.
+- **Etap 3:** P0-5 (E.164 + UNIQUE) zrobione jako V5 i V6 (2026-12-09). Model zdarzenia (P0-6) idzie jako **V7**. Krok potoku szukający kontaktu nadawcy (branch z potokiem) ma używać `ContactMatcher.findBySender`, a nie repozytorium z surowym numerem.
 - **Etap 4 (P0-7):** zostaje tylko opcja „słowa od nieznanych numerów”; punkty ról (F1), poziomy słów 25/40/55 i „najsilniejsze słowo zamiast sumy” są zrobione (2026-12-07).
 - **Etap 2 (P1-7):** podstawowy `ApiExceptionHandler` jest; zostaje rozróżnienie 404 / 409 (własne wyjątki zamiast `IllegalArgumentException`).
 
@@ -147,7 +147,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 | ~~0. Porządek w repo~~ ✅ | `mobile/` w głównym repo (F0, branch `callBACK-etap0-mobile-w-repo`); dokumenty na `callBACK-dokumentacja-readai-roadmap` | zrobione 2026-12-05 |
 | 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
 | 2. Krytyczne bezpieczeństwo | P0-3, ~~P0-4~~ (zrobione), P1-7 | małe zmiany, duży zysk |
-| 3. Model danych v2 | P0-5, P0-6 (migracja V2: E.164, UNIQUE, typ zdarzenia, role, poziomy słów, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
+| 3. Model danych v2 | ~~P0-5~~ (zrobione: V5, V6), P0-6 (V7: typ zdarzenia, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
 | 4. Silnik klasyfikacji | P0-7, P0-8, P1-1 | testy S1–S8 od razu, to materiał do rozdziału z weryfikacją |
 | 5. Przypomnienia | P1-2, P1-14 | serce tematu |
 | 6. Kolejki i push | P1-3, P1-4, P1-5, P1-6, P2-7 | |
@@ -174,6 +174,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-09 | P0-5 (branch `callBACK-p0-5-numery-e164`): numery w E.164 (libphonenumber 9.0.44, domyślny region PL) w kontaktach, rejestracji i profilu; `ContactMatcher` do dopasowania nadawcy; `InvalidFieldException` → błąd pod polem `phoneNumber`; duplikat numeru sprawdzany też przy edycji; migracja V5 w Javie (normalizacja, scalanie duplikatów: zostaje najmocniejsza rola, przy remisie najstarszy) i V6 (`UNIQUE`). **Naprawiony błąd:** w Spring Boot 4 Flyway nie startował z samym `flyway-core` – migracje nigdy nie uruchamiały się przy `bootRun`; teraz `spring-boot-starter-flyway`. Migracje V1–V6 sprawdzone na PostgreSQL 15 na osobnej bazie testowej z danymi w różnych formatach. Testy: 48. Kolejna wolna migracja: V7. |
 | 2026-12-07 | Numer telefonu konta (branch `callBACK-numer-telefonu-konta`): pole `phoneNumber` w rejestracji (wymagane, ta sama walidacja co w kontaktach), migracja V4 `users.phone_number` (NULL dla starych kont), `GET` / `PUT /api/v1/users/me`, `UserProfileServiceImplTest` (4 testy, razem 25). Powód: aplikacja pokazuje u góry numer zamiast maila. Kolejna wolna migracja: V5. |
 | 2026-12-07 | Wstępny frontend (branch `callBACK-mobile-wstepny-frontend`): F2–F4 zrobione. Logowanie i rejestracja, konfiguracja kontaktów → słów alarmowych przy pierwszym uruchomieniu, panel, zakładki. Paleta papier / butelkowa zieleń / terakota, typografia szeryf + monospace, bez ikon. Logo i ikona aplikacji „cB”. Nowe zależności: `expo-secure-store`, `react-native-safe-area-context`. Opis w `docs/FRONTEND.md`. **Wstawka frontendowa zakończona – następny krok: punkt powrotu do backendu (etap 2, P0-3).** |
 | 2026-12-07 | Backend pod frontend (branch `callBACK-api-pod-frontend`): poziomy słów kluczowych MEDIUM / HIGH / HIGHEST = 25 / 40 / 55 zamiast wagi 1–5 (`KeywordLevel`, migracja V3 z CHECK), w punktacji liczy się tylko najsilniejsze słowo (część P0-7), `ApiExceptionHandler` zwraca `{message, fields}` z kodem 400 zamiast 500/403 (część P1-7), `KeywordMatchStrategyTest` (5 testów). Kolejna wolna migracja: V4 (E.164 / UNIQUE / model zdarzenia). |

@@ -9,7 +9,8 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "contacts")
+@Table(name = "contacts",
+        uniqueConstraints = @UniqueConstraint(name = "uq_contacts_user_phone", columnNames = {"user_id", "phone_number"}))
 @Getter
 @Setter
 @Builder

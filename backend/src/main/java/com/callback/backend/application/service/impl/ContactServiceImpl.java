@@ -4,6 +4,8 @@ import com.callback.backend.application.dto.ContactResponse;
 import com.callback.backend.application.dto.CreateContactRequest;
 import com.callback.backend.application.dto.UpdateContactRequest;
 import com.callback.backend.application.service.ContactService;
+import com.callback.backend.common.exception.InvalidFieldException;
+import com.callback.backend.common.phone.PhoneNumbers;
 import com.callback.backend.infrastructure.persistence.entity.ContactEntity;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.ContactJpaRepository;
@@ -23,6 +25,7 @@ public class ContactServiceImpl implements ContactService {
     private final ContactJpaRepository contactRepository;
     private final UserJpaRepository userRepository;
     private static final String NO_USER = "Nie znaleziono użytkownika";
+    private static final String DUPLICATE = "Kontakt z tym numerem telefonu już istnieje.";
 
     @Override
     @Transactional
@@ -30,14 +33,15 @@ public class ContactServiceImpl implements ContactService {
         UserEntity user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException(NO_USER));
 
-        if (contactRepository.existsByUserIdAndPhoneNumber(user.getId(), req.phoneNumber())) {
-            throw new IllegalArgumentException("Kontakt z podanym numerem telefonu już istnieje.");
+        String phoneNumber = PhoneNumbers.requireE164(req.phoneNumber());
+        if (contactRepository.existsByUserIdAndPhoneNumber(user.getId(), phoneNumber)) {
+            throw new InvalidFieldException("phoneNumber", DUPLICATE);
         }
 
         ContactEntity contact = ContactEntity.builder()
                 .user(user)
                 .name(req.name())
-                .phoneNumber(req.phoneNumber())
+                .phoneNumber(phoneNumber)
                 .email(req.email())
                 .priorityRole(req.priorityRole())
                 .build();
@@ -56,8 +60,13 @@ public class ContactServiceImpl implements ContactService {
         ContactEntity contact = contactRepository.findByIdAndUserId(contactId, user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono kontaktu lub brak uprawnień"));
 
+        String phoneNumber = PhoneNumbers.requireE164(req.phoneNumber());
+        if (contactRepository.existsByUserIdAndPhoneNumberAndIdNot(user.getId(), phoneNumber, contactId)) {
+            throw new InvalidFieldException("phoneNumber", DUPLICATE);
+        }
+
         contact.setName(req.name());
-        contact.setPhoneNumber(req.phoneNumber());
+        contact.setPhoneNumber(phoneNumber);
         contact.setEmail(req.email());
         contact.setPriorityRole(req.priorityRole());
 
