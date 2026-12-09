@@ -135,6 +135,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
 
+### 2.13. Odbiorca zdarzenia wyłącznie z tokena (2026-12-09, P0-3)
+
+- **Luka:** `POST /api/v1/ingestion/messages` przyjmował `recipientUserId` w JSON-ie. Każdy zalogowany użytkownik mógł więc wstrzyknąć wiadomość – a przez to alarm CRITICAL – na telefon innej osoby, znając tylko jej UUID. To klasyczny błąd typu *Broken Object Level Authorization* (OWASP API1) – ten sam rodzaj, przed którym CRUD kontaktów i słów był chroniony od początku.
+- **Rozwiązanie:** odbiorcą jest zawsze właściciel tokena: kontroler bierze e-mail z `Principal` (ustawiony przez filtr JWT), szuka użytkownika i przekazuje jego id do potoku. Pole zniknęło z `IncomingMessageCommand`, więc nie ma kodu, który mógłby go przypadkiem użyć.
+- **Zgodność wstecz:** Spring Boot domyślnie wyłącza `FAIL_ON_UNKNOWN_PROPERTIES`, więc starszy klient wysyłający `recipientUserId` dostaje 200, a pole jest po prostu ignorowane. Test sprawdza dokładnie ten przypadek (token A + id B w JSON-ie → wiadomość u A).
+- **Dlaczego test przez HTTP, a nie jednostkowy:** luka leżała na styku żądania, filtra JWT i kontrolera. `IngestionControllerTest` używa `@SpringBootTest` + `@AutoConfigureMockMvc` (w Boot 4 pakiet `org.springframework.boot.webmvc.test.autoconfigure`), z prawdziwym tokenem z `JwtService`; `OutboxEventPublisher` jest zamockowany, żeby test nie łączył się z RabbitMQ.
+- **Do pracy:** rozdział o bezpieczeństwie – przykład luki autoryzacji na poziomie obiektu, jej naprawy i testu regresyjnego.
+
 ### 2.12. Numery telefonów w E.164 (2026-12-09, P0-5)
 
 - **Problem:** ten sam numer przychodzi w różnych postaciach: w kontaktach „600 100 300”, w SMS-ie „+48600100300”, czasem „0048…”. Porównanie napisów nie dopasuje nadawcy do kontaktu, więc babcia z rolą CRITICAL byłaby „nieznanym numerem” (0 pkt).

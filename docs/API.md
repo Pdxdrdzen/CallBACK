@@ -158,3 +158,28 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **URL:** `DELETE /api/v1/keywords/{id}`
 * **Opis:** Podmień `{id}` na UUID pobrane z endpointu GET. System weryfikuje własność rekordu (IDOR protection) przed wykonaniem zrzutu z bazy.
 * **Oczekiwany Response:** `204 No Content` (puste ciało odpowiedzi).
+
+## 3. Przyjmowanie zdarzeń z telefonu (potok)
+
+### Wysłanie zdarzenia (SMS)
+* **URL:** `POST /api/v1/ingestion/messages`
+* **Autoryzacja:** wymagany nagłówek `Authorization: Bearer <token>`.
+* **Odbiorca:** zawsze właściciel tokena (P0-3). Ciało żądania **nie** zawiera odbiorcy; pole `recipientUserId` wysłane przez starszego klienta jest ignorowane.
+* **Body (JSON):**
+```json
+{
+  "senderIdentifier": "600100300",
+  "rawContent": "Zadzwoń pilnie"
+}
+```
+* **Oczekiwany Response (200 OK):**
+```json
+{
+  "status": "PROCESSED",
+  "calculatedPriority": "CRITICAL",
+  "priorityScore": 80,
+  "sender": "600100300"
+}
+```
+* **Błędy:** brak `senderIdentifier` lub `rawContent` → `400` z `fields`; brak lub nieważny token → `403`.
+* **Uwaga:** model zdarzenia (typ SMS / połączenie, `eventId`, `occurredAt`) zmieni się w P0-6.
