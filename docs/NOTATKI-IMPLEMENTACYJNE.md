@@ -13,6 +13,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.16. RabbitMQ po przejściu na Spring Boot 4: Jackson 3, zaufane pakiety i pętla ponowień (2026-12-09)
+
+- **Problem 1 – kompilacja:** kod RabbitMQ powstał na Boot 3.3.5 i używał `com.fasterxml.jackson.databind.JsonNode/ObjectMapper` oraz `Jackson2JsonMessageConverter`. Spring Boot 4 dostarcza **Jacksona 3**, który zmienił pakiet na `tools.jackson.databind`; w Spring AMQP 4 konwerter nazywa się `JacksonJsonMessageConverter`. (Adnotacje `com.fasterxml.jackson.annotation` zostały w starym pakiecie.)
+- **Problem 2 – test `contextLoads`:** testowe `application.properties` całkowicie zastępuje główne, więc nie ma w nim danych RabbitMQ i listener logował się jako `guest` (odmowa). Rozwiązanie: w testach `spring.rabbitmq.listener.simple.auto-startup=false` – testy nie wymagają działającego brokera.
+- **Problem 3 – konsument nie czytał wiadomości:** konwerter zapisuje klasę Javy w nagłówku `__TypeId__` (`ObjectNode`), a po stronie odbiorcy ufa tylko `java.util` i `java.lang`. Rozwiązanie: `setAlwaysConvertToInferredType(true)` – typ bierzemy z parametru metody `@RabbitListener` (`JsonNode`), nie z nagłówka. To też bezpieczniejsze: nadawca nie decyduje, jaką klasę zdeserializujemy.
+- **Problem 4 – pętla ponowień:** Spring domyślnie odkłada odrzuconą wiadomość z powrotem do kolejki, więc „zatruta” wiadomość krążyła bez końca (813 prób w kilka sekund, obciążenie CPU), a skonfigurowane DLX/DLQ nie były używane. Rozwiązanie: `spring.rabbitmq.listener.simple.default-requeue-rejected=false` – wiadomość z błędem trafia do `callback.queue.dlq`.
+- **Weryfikacja:** test end-to-end na tymczasowej bazie: rejestracja → kontakt CRITICAL `+48 600 100 300` → SMS z „600100300” → 80 pkt, CRITICAL → Outbox → kolejka `callback.queue.critical` → konsument → `FcmNotificationService` (dry-run). Zero błędów listenera, kolejki puste.
+- **Wniosek do pracy:** ten sam wzorzec co §1.15 – kod poprawny na swoim branchu (Boot 3) przestaje się kompilować po scaleniu z `main` (Boot 4). Testy jednostkowe nie wykryłyby problemów 3 i 4 – wyszły dopiero w teście z prawdziwym brokerem.
+
 ### 1.15. Po scaleniu dwóch poprawnych branchy `main` się nie kompiluje (2026-12-09)
 
 - **Problem:** branch z potokiem i branch P0-5 osobno budowały się i przechodziły testy, ale po scaleniu obu `main` kończył się błędem `Could not find org.springframework.boot:spring-boot-starter-flyway`.
