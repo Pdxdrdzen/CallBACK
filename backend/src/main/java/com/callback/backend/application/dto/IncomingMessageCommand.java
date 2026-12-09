@@ -1,13 +1,12 @@
 package com.callback.backend.application.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import java.util.UUID;
 
+/**
+ * Zdarzenie przesłane przez aplikację mobilną. Odbiorcy nie ma w treści żądania:
+ * jest nim zawsze właściciel tokena (P0-3), więc nie da się wstrzyknąć wiadomości innemu użytkownikowi.
+ */
 public record IncomingMessageCommand(
-        @NotNull(message = "ID odbiorcy jest wymagane")
-        UUID recipientUserId,
-
         @NotBlank(message = "Identyfikator nadawcy nie może być pusty")
         String senderIdentifier,
 
