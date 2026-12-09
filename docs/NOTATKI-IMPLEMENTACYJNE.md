@@ -13,6 +13,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.15. Po scaleniu dwóch poprawnych branchy `main` się nie kompiluje (2026-12-09)
+
+- **Problem:** branch z potokiem i branch P0-5 osobno budowały się i przechodziły testy, ale po scaleniu obu `main` kończył się błędem `Could not find org.springframework.boot:spring-boot-starter-flyway`.
+- **Przyczyna:** przy przenoszeniu brancha z potokiem na aktualny `main` w `build.gradle` zmieniono Spring Boot z 4.1.1 na 3.3.5 (i startery na wersje z Boot 3). P0-5 dodał starter Flyway, który istnieje dopiero w Boot 4 (§1.14). Git nie zgłosił konfliktu, bo zmiany dotyczyły różnych linii – konflikt był w znaczeniu, nie w tekście.
+- **Rozwiązanie:** powrót do Boot 4.1.1, na którym powstała reszta projektu; kod potoku nie wymagał zmian. Obie możliwości (Boot 3.3.5 + `flyway-core` i Boot 4.1.1 + starter) sprawdzone na kopii `main` – obie przechodziły testy, wybór był decyzją projektową.
+- **Wniosek do pracy:** zielone testy na każdym branchu nie gwarantują zielonego `main`. Argument za CI uruchamianym na wyniku scalenia (np. GitHub Actions na PR), a nie tylko lokalnie na branchu.
+
 ### 1.14. Flyway w Spring Boot 4 nie uruchamiał migracji (2026-12-09)
 
 - **Problem:** pierwsze uruchomienie aplikacji na pustej bazie PostgreSQL kończyło się `Schema validation: missing table [contacts]`. W logu nie było ani jednej linii Flyway. Wspólna baza deweloperska była na V1 tylko dlatego, że ktoś uruchomił kiedyś ręcznie `gradlew flywayMigrate`.
