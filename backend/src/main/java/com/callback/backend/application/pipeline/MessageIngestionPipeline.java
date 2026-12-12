@@ -2,6 +2,7 @@ package com.callback.backend.application.pipeline;
 
 import com.callback.backend.application.dto.IncomingEventCommand;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
@@ -18,6 +19,10 @@ public class MessageIngestionPipeline {
                 .toList();
     }
 
+    /**
+     * Wszystkie kroki w jednej transakcji: zdarzenie, wpis Outbox i przypomnienie zapisują się razem albo wcale.
+     */
+    @Transactional
     public MessageProcessingContext execute(UUID recipientUserId, IncomingEventCommand command) {
         MessageProcessingContext context = new MessageProcessingContext();
         context.setRecipientUserId(recipientUserId);

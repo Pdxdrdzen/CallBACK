@@ -3,6 +3,7 @@ package com.callback.backend.application.pipeline;
 import com.callback.backend.domain.model.EventType;
 import com.callback.backend.domain.model.PriorityLevel;
 import com.callback.backend.infrastructure.persistence.entity.ContactEntity;
+import com.callback.backend.infrastructure.persistence.entity.IncomingMessageEntity;
 import com.callback.backend.infrastructure.persistence.entity.KeywordEntity;
 import lombok.Data;
 
@@ -28,4 +29,7 @@ public class MessageProcessingContext {
 
     private int priorityScore = 0;
     private PriorityLevel finalPriorityLevel;
+
+    /** Zapisane zdarzenie (ustawia krok Outbox), potrzebne krokom po nim. */
+    private IncomingMessageEntity savedMessage;
 }
