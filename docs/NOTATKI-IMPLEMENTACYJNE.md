@@ -13,6 +13,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.21. Metro nie widział nowego pliku (2026-12-12, P1-10)
+
+- **Kontekst:** test P1-10 na telefonie, Metro uruchomiony dużo wcześniej (przed przełączeniem brancha).
+- **Problem:** aplikacja pokazywała stary ekran. Paczka JS z Metro zwracała 500 „Unable to resolve module ./config”, choć plik `src/config.js` istniał – obserwator plików Metro na Windows nie zauważył nowego pliku, a aplikacja w trybie debug została przy poprzedniej paczce.
+- **Rozwiązanie:** restart Metro z `--clear`. Przy kolejnych testach: po przełączeniu brancha albo dodaniu plików najpierw sprawdzić `http://localhost:8081/index.bundle?platform=android`.
+- **Do pracy:** nie – kwestia środowiska.
+
 ### 1.20. Testy nagle łączyły się z RabbitMQ (2026-12-12)
 
 - **Objaw:** po dodaniu dwóch klas testowych 7 klas, które wcześniej przechodziły, kończyło się błędem startu kontekstu: `Failed to start bean 'internalRabbitListenerEndpointRegistry'` → `ACCESS_REFUSED`. Testy nie powinny w ogóle łączyć się z brokerem (`spring.rabbitmq.listener.simple.auto-startup=false`).
@@ -159,6 +166,16 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.31. Wysyłka zdarzeń w tle i tokeny w module natywnym (2026-12-12, P1-10)
+
+- **Kod natywny zamiast JS:** zdarzenia przychodzą, gdy aplikacja jest zamknięta (test P0-1: proces podnosi system dla odbiornika SMS i usługi Call Screening, ale warstwa JS się wtedy nie uruchamia). Wysyłka w Kotlinie przez WorkManager działa bez JS, przeżywa zabicie procesu i restart telefonu oraz sama czeka na sieć. Alternatywa – zadanie JS w tle (Headless JS) – wymagałaby uruchamiania całego środowiska React Native dla każdego SMS-a i podlega ograniczeniom uruchamiania usług w tle od Androida 8.
+- **Tokeny w jednym miejscu:** kod natywny musi mieć token, a refresh token jest jednorazowy (P1-8, §2.24). Dwa niezależne miejsca odświeżania (JS i usługa w tle) prędzej czy później użyłyby tego samego tokenu dwa razy, a serwer uznałby to za kradzież i unieważnił sesję. Dlatego tokeny trzyma `SessionStore` (natywny), odświeża pod jedną blokadą, a JS prosi go o access token. Po 401 JS przekazuje odrzucony token – odświeżenie następuje tylko, jeśli to nadal bieżący token, więc kilka równoległych 401 daje jedno odświeżenie.
+- **Szyfrowanie:** sesja w `SharedPreferences` jako JSON zaszyfrowany AES-256-GCM kluczem wygenerowanym w Android Keystore (klucz nie opuszcza Keystore, tak jak w SecureStore). Bez dodatkowej biblioteki (`security-crypto` jest wycofywana).
+- **Bufor i ponowienia:** zdarzenie usuwane z bufora dopiero po odpowiedzi serwera; brak sieci, 429 i 5xx → ponowienie (odstęp liniowy od 30 s – wykładniczy dochodziłby szybko do godzin); błąd danych (400 itd.) → zdarzenie odrzucone, żeby nie blokowało kolejnych. Kolejność wysyłki = kolejność zdarzeń. Otwarcie aplikacji i zalogowanie kasują zaległe odczekiwanie.
+- **`eventId`:** identyfikator z dziennika czujników, nadany w chwili odebrania zdarzenia – ponowna wysyłka po zerwanym połączeniu daje na serwerze `DUPLICATE`, nie drugie zdarzenie.
+- **Prywatność:** bez zalogowanego konta zdarzenia nie są buforowane, a wylogowanie usuwa bufor – treść SMS-ów nie zostaje na telefonie bez potrzeby. Do bufora trafia pełna treść SMS-a (dziennik diagnostyczny trzyma skróconą).
+- **Znane ryzyko:** jeśli serwer obróci refresh token, a odpowiedź nie dotrze do telefonu (zerwane połączenie w trakcie), telefon zostanie ze zużytym tokenem i następne odświeżenie zakończy sesję. Skutek: ponowne logowanie, zdarzenia czekają w buforze. Rozwiązanie (okres karencji dla poprzedniego tokenu) – ewentualnie później.
 
 ### 2.30. Połączenia z rejestru połączeń, bez odczytu powiadomień (2026-12-12, P0-2)
 

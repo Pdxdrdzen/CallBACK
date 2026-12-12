@@ -34,6 +34,16 @@ export type SensorStatus = {
   callScreeningRoleHeld: boolean | null;
 };
 
+/** Stan wysyłki zdarzeń na serwer (P1-10). */
+export type UploadStatus = {
+  pending: number;
+  loggedIn: boolean;
+  lastSentAt: number | null;
+  lastSent: string | null;
+  lastErrorAt: number | null;
+  lastError: string | null;
+};
+
 type CallbackSensorsEvents = {
   onSensorEvent(event: SensorEvent): void;
 };
@@ -43,6 +53,16 @@ declare class CallbackSensorsNativeModule extends NativeModule<CallbackSensorsEv
   getRecentEvents(): Promise<SensorEvent[]>;
   clearEvents(): Promise<void>;
   requestCallScreeningRole(): boolean;
+
+  // P1-10: tokeny trzyma moduł natywny (jedno miejsce odświeżania refresh tokenu).
+  setSession(baseUrl: string, accessToken: string, refreshToken: string, expiresIn: number): Promise<void>;
+  /** Ważny access token albo null (brak sesji / refresh odrzucony). Odrzuca przy braku sieci. */
+  getAccessToken(rejectedToken: string | null): Promise<string | null>;
+  /** Usuwa sesję i bufor zdarzeń; zwraca refresh token do unieważnienia na serwerze. */
+  clearSession(): Promise<string | null>;
+  hasSession(): boolean;
+  getUploadStatus(): UploadStatus;
+  flushUploads(): void;
 }
 
 export default requireNativeModule<CallbackSensorsNativeModule>('CallbackSensors');

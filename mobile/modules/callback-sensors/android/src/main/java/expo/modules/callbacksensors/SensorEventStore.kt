@@ -29,6 +29,7 @@ object SensorEventStore {
     listener = newListener
   }
 
+  /** Zapisuje zdarzenie i zwraca jego identyfikator (używany też jako `eventId` przy wysyłce, P1-10). */
   fun record(
     context: Context,
     kind: String,
@@ -36,9 +37,10 @@ object SensorEventStore {
     sender: String?,
     content: String?,
     extras: Map<String, Any?> = emptyMap()
-  ) {
+  ): String {
+    val id = UUID.randomUUID().toString()
     val event = mapOf(
-      "id" to UUID.randomUUID().toString(),
+      "id" to id,
       "timestamp" to System.currentTimeMillis().toDouble(),
       "kind" to kind,
       "source" to source,
@@ -64,6 +66,7 @@ object SensorEventStore {
     } catch (e: Exception) {
       Log.w(TAG, "Nie udało się przekazać zdarzenia do JS", e)
     }
+    return id
   }
 
   fun readAll(context: Context): List<Map<String, Any?>> = synchronized(lock) {

@@ -18,17 +18,20 @@ class SmsReceiver : BroadcastReceiver() {
     messages
       .groupBy { it.originatingAddress ?: it.displayOriginatingAddress }
       .forEach { (sender, parts) ->
-        SensorEventStore.record(
+        val content = parts.joinToString("") { it.messageBody.orEmpty() }
+        val eventId = SensorEventStore.record(
           context,
           kind = "SMS",
           source = "SMS_RECEIVED_BROADCAST",
           sender = sender,
-          content = parts.joinToString("") { it.messageBody.orEmpty() },
+          content = content,
           extras = mapOf(
             "parts" to parts.size,
             "serviceCenter" to parts.first().serviceCenterAddress
           )
         )
+        // P1-10: pełna treść (dziennik czujników przechowuje skróconą) do wysyłki na serwer.
+        EventUploader.submit(context, eventId, "SMS", sender, content, System.currentTimeMillis())
       }
   }
 }

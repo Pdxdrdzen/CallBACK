@@ -1,6 +1,6 @@
 # Frontend – aplikacja mobilna (wersja wstępna)
 
-Stan na 2026-12-07. Wersja „żeby coś było”: działa z backendem, pozwala ustawić kontakty i słowa alarmowe, pokazuje panel i podgląd czujników telefonu. Nie wysyła jeszcze zdarzeń na serwer i nie pokazuje przypomnień (ROADMAP P1-10, P1-12).
+Stan na 2026-12-07. Wersja „żeby coś było”: działa z backendem, pozwala ustawić kontakty i słowa alarmowe, pokazuje panel i podgląd czujników telefonu. Nie pokazuje jeszcze przypomnień (ROADMAP P1-12). Od 2026-12-12 wysyła SMS-y i połączenia na serwer (P1-10, opis w `docs/NOTATKI-IMPLEMENTACYJNE.md` §2.31).
 
 ## Przepływ
 

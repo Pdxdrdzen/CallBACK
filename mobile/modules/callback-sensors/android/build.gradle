@@ -16,4 +16,6 @@ android {
 
 dependencies {
   implementation 'androidx.core:core:1.17.0'
+  // P1-10: wysyłka zdarzeń w tle, z ponowieniami, także przy zamkniętej aplikacji
+  implementation 'androidx.work:work-runtime:2.10.1'
 }

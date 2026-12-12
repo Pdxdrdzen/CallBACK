@@ -1,53 +1,42 @@
 import * as SecureStore from 'expo-secure-store';
+import CallbackSensors from '../modules/callback-sensors';
+import { API_URL } from './config';
 
-// Tokeny w SecureStore (Android Keystore), nigdy w AsyncStorage – P1-9.
-const ACCESS_KEY = 'callback.accessToken';
-const REFRESH_KEY = 'callback.refreshToken';
-const EXPIRES_KEY = 'callback.accessExpiresAt';
+// Od P1-10 tokeny trzyma moduł natywny (Android Keystore). W SecureStore zostaje tylko informacja,
+// czy konfiguracja przy pierwszym uruchomieniu została zakończona.
 const SETUP_KEY = 'callback.setupDone';
-// Klucz sprzed P1-8 (jeden 24-godzinny token) – usuwany przy wylogowaniu i nowym logowaniu.
+
+// Klucze z P1-9 (tokeny w SecureStore) i sprzed P1-8 (jeden token) – przenoszone albo usuwane.
+const LEGACY_ACCESS_KEY = 'callback.accessToken';
+const LEGACY_REFRESH_KEY = 'callback.refreshToken';
+const LEGACY_EXPIRES_KEY = 'callback.accessExpiresAt';
 const LEGACY_TOKEN_KEY = 'callback.token';
+const LEGACY_KEYS = [LEGACY_ACCESS_KEY, LEGACY_REFRESH_KEY, LEGACY_EXPIRES_KEY, LEGACY_TOKEN_KEY];
 
-export async function loadSession() {
-  const [accessToken, refreshToken, expiresAt, setupDone] = await Promise.all([
-    SecureStore.getItemAsync(ACCESS_KEY),
-    SecureStore.getItemAsync(REFRESH_KEY),
-    SecureStore.getItemAsync(EXPIRES_KEY),
-    SecureStore.getItemAsync(SETUP_KEY),
-  ]);
-  if (!refreshToken) {
-    return { tokens: null, setupDone: setupDone === 'true' };
+/**
+ * Jednorazowe przeniesienie sesji z SecureStore (P1-9) do modułu natywnego, żeby aktualizacja
+ * aplikacji nie wylogowała użytkownika.
+ */
+export async function migrateLegacyTokens() {
+  const refreshToken = await SecureStore.getItemAsync(LEGACY_REFRESH_KEY);
+  if (refreshToken && !CallbackSensors.hasSession()) {
+    const accessToken = (await SecureStore.getItemAsync(LEGACY_ACCESS_KEY)) ?? '';
+    const expiresAt = Number(await SecureStore.getItemAsync(LEGACY_EXPIRES_KEY)) || 0;
+    const expiresIn = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+    await CallbackSensors.setSession(API_URL, accessToken, refreshToken, expiresIn);
   }
-  return {
-    tokens: { accessToken, refreshToken, expiresAt: Number(expiresAt) || 0 },
-    setupDone: setupDone === 'true',
-  };
+  await Promise.all(LEGACY_KEYS.map((k) => SecureStore.deleteItemAsync(k)));
 }
 
-/** Odpowiedź z /auth/login, /register lub /refresh → tokeny z czasem wygaśnięcia access tokenu. */
-export function tokensFromResponse(response) {
-  return {
-    accessToken: response.accessToken,
-    refreshToken: response.refreshToken,
-    expiresAt: Date.now() + (response.expiresIn ?? 900) * 1000,
-  };
-}
-
-export async function saveTokens(tokens) {
-  await Promise.all([
-    SecureStore.setItemAsync(ACCESS_KEY, tokens.accessToken),
-    SecureStore.setItemAsync(REFRESH_KEY, tokens.refreshToken),
-    SecureStore.setItemAsync(EXPIRES_KEY, String(tokens.expiresAt)),
-    SecureStore.deleteItemAsync(LEGACY_TOKEN_KEY),
-  ]);
+export async function isSetupDone() {
+  return (await SecureStore.getItemAsync(SETUP_KEY)) === 'true';
 }
 
 export async function markSetupDone() {
   await SecureStore.setItemAsync(SETUP_KEY, 'true');
 }
 
-export async function clearSession() {
-  await Promise.all(
-    [ACCESS_KEY, REFRESH_KEY, EXPIRES_KEY, SETUP_KEY, LEGACY_TOKEN_KEY].map((k) => SecureStore.deleteItemAsync(k)),
-  );
+/** Stan aplikacji poza tokenami – czyszczony przy wylogowaniu i końcu sesji. */
+export async function clearLocalState() {
+  await SecureStore.deleteItemAsync(SETUP_KEY);
 }

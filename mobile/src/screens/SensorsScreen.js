@@ -25,15 +25,17 @@ const CALL_TYPES = {
   VOICEMAIL: 'poczta głosowa',
 };
 
-export default function SensorsScreen({ device, events, onRefresh, onClear }) {
+export default function SensorsScreen({ device, events, upload, onRefresh, onClear }) {
   // Wpisy ze starych źródeł (powiadomienia, RCB – usunięte w P0-2) mogą zostać w pliku zdarzeń.
   const visible = events.filter((e) => KIND_LABELS[e.kind]);
 
   return (
     <View>
       <Heading kicker="diagnostyka" title="Co widzi telefon">
-        Podgląd zdarzeń odebranych przez moduł natywny. Nic stąd nie trafia jeszcze na serwer.
+        Zdarzenia odebrane przez moduł natywny. SMS-y i połączenia z rejestru trafiają na serwer.
       </Heading>
+
+      <UploadStatus upload={upload} onRefresh={onRefresh} />
 
       <View style={styles.actions}>
         <Button
@@ -74,6 +76,37 @@ export default function SensorsScreen({ device, events, onRefresh, onClear }) {
   );
 }
 
+const clock = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+// P1-10: stan wysyłki na serwer – kolejka, ostatnie wysłane zdarzenie, ostatni błąd.
+function UploadStatus({ upload, onRefresh }) {
+  if (!upload) return null;
+  const errorIsNewest = upload.lastError && (!upload.lastSentAt || upload.lastErrorAt > upload.lastSentAt);
+  return (
+    <View style={styles.upload}>
+      <View style={styles.listHead}>
+        <Text style={styles.listTitle}>Wysyłka na serwer</Text>
+        <Text style={styles.clear} onPress={onRefresh}>
+          odśwież
+        </Text>
+      </View>
+      <Text style={styles.uploadLine}>
+        {upload.pending === 0 ? 'Wszystko wysłane' : `W kolejce: ${upload.pending}`}
+      </Text>
+      {upload.lastSentAt ? (
+        <Text style={styles.uploadMeta}>
+          Ostatnio {clock(upload.lastSentAt)} · {upload.lastSent}
+        </Text>
+      ) : null}
+      {errorIsNewest ? (
+        <Text style={styles.uploadError}>
+          {clock(upload.lastErrorAt)} · {upload.lastError}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 // Brak numeru znaczy co innego w zależności od źródła: stan połączenia (B) na MIUI nigdy go nie podaje,
 // a w rejestrze połączeń brak numeru to numer zastrzeżony lub nieznany.
 function senderFallback(event) {
@@ -107,6 +140,10 @@ function EventRow({ event }) {
 
 const styles = StyleSheet.create({
   actions: { gap: space(2) },
+  upload: { marginTop: space(6), marginBottom: space(6) },
+  uploadLine: { ...type.strong, fontSize: 17, color: colors.text },
+  uploadMeta: { ...type.medium, marginTop: 4, fontSize: 13, color: colors.muted },
+  uploadError: { ...type.medium, marginTop: 4, fontSize: 13, color: colors.gold },
   listHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space(3) },
   listTitle: { ...type.label, color: colors.text },
   clear: { ...type.strong, fontSize: 14, color: colors.gold },
