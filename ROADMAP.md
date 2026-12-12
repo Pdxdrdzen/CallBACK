@@ -92,7 +92,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | ~~P2-2~~ | ~~Ochrona przed atakiem czasowym przy logowaniu (porównanie z hashem-atrapą dla nieistniejącego konta)~~ – zrobione 2026-12-12 (sekcja 1, „Logowanie w stałym czasie”) | backend |
 | ~~P2-3~~ | ~~Filtr JWT sprawdza, czy użytkownik istnieje; `userId` w tokenie zamiast dodatkowego zapytania po e-mailu~~ – zrobione 2026-12-12 (sekcja 1, „Filtr JWT”) | backend |
 | ~~P2-4~~ | ~~E-maile normalizowane do małych liter~~ – zrobione 2026-12-12 (V14, sekcja 1, „Logowanie w stałym czasie”) | backend |
-| P2-5 | Nagłówki bezpieczeństwa (HSTS, nosniff, X-Frame-Options), usunąć `permitAll` dla `/error` | backend |
+| ~~P2-5~~ | ~~Nagłówki bezpieczeństwa (HSTS, nosniff, X-Frame-Options), usunąć `permitAll` dla `/error`~~ – zrobione 2026-12-12 (sekcja 1, „Nagłówki bezpieczeństwa”) | backend |
 | P2-6 | Dane dostępowe do `.env` (poza repozytorium), porty bazy i brokera tylko na 127.0.0.1, `show-sql=false`, logi Flyway na INFO | infrastruktura |
 | ~~P2-7~~ | ~~Treść SMS-a nie trafia do logów (dziś log `FCM DRY-RUN` wypisuje treść)~~ – zrobione 2026-12-12 razem z P1-4 | backend |
 | P2-8 | Testy integracyjne na Testcontainers (PostgreSQL, RabbitMQ) zamiast H2; test „kontroler → baza → broker”, test wyłączenia brokera, test DLQ | backend |
