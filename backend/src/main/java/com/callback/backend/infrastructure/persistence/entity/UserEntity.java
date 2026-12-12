@@ -39,6 +39,11 @@ public class UserEntity {
     @Column(name = "phone_number", length = 30)
     private String phoneNumber;
 
+    /** Czy słowa kluczowe działają dla numerów spoza kontaktów (READAI §7.2, S7/S8). Domyślnie nie. */
+    @Builder.Default
+    @Column(name = "keywords_from_unknown_numbers", nullable = false)
+    private boolean keywordsFromUnknownNumbers = false;
+
     @Column(nullable = false, length = 50)
     private String role;
 

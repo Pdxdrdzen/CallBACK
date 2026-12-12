@@ -1,6 +1,7 @@
 package com.callback.backend.application.service.impl;
 
 import com.callback.backend.application.dto.UpdateProfileRequest;
+import com.callback.backend.application.dto.UpdateSettingsRequest;
 import com.callback.backend.application.dto.UserProfileResponse;
 import com.callback.backend.application.service.UserProfileService;
 import com.callback.backend.common.phone.PhoneNumbers;
@@ -33,12 +34,20 @@ public class UserProfileServiceImpl implements UserProfileService {
         return toResponse(userJpaRepository.save(user));
     }
 
+    @Override
+    @Transactional
+    public UserProfileResponse updateSettings(String userEmail, UpdateSettingsRequest request) {
+        UserEntity user = findUser(userEmail);
+        user.setKeywordsFromUnknownNumbers(request.keywordsFromUnknownNumbers());
+        return toResponse(userJpaRepository.save(user));
+    }
+
     private UserEntity findUser(String userEmail) {
         return userJpaRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono użytkownika."));
     }
 
     private static UserProfileResponse toResponse(UserEntity user) {
-        return new UserProfileResponse(user.getEmail(), user.getPhoneNumber());
+        return new UserProfileResponse(user.getEmail(), user.getPhoneNumber(), user.isKeywordsFromUnknownNumbers());
     }
 }

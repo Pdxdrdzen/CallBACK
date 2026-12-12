@@ -139,6 +139,16 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.16. Słowa kluczowe od nieznanych numerów i testy scenariuszy (2026-12-12, P0-7)
+
+- **Decyzja (READAI §7.2):** dla numeru spoza kontaktów słowa kluczowe domyślnie nie działają. Powód: spam i wyłudzenia często zawierają słowa typu „pilne”, a nieznany nadawca nie ma żadnej wiarygodności. Użytkownik, który woli czułość niż spokój, może to włączyć.
+- **NONE ≠ nieznany numer:** obie sytuacje dają 0 punktów za nadawcę, ale kontakt NONE to osoba, którą użytkownik zna – dla niej słowa działają zawsze („jej zwykłe wiadomości mnie nie interesują, ale »POMOCY« tak”). Numer zastrzeżony jest traktowany jak nieznany.
+- **Gdzie decyzja:** w `KeywordAnalysisStep`, a nie w strategii punktacji – przy wyłączonej opcji słowa po prostu nie są dopasowywane. Dzięki temu `matchedKeywords` w kontekście opisuje, co faktycznie wpłynęło na wynik (przyda się w historii zdarzeń). Krok korzysta z tego, że kontakt jest szukany wcześniej (kolejność 20 < 30).
+- **Ustawienie w osobnym endpoincie** `PUT /users/me/settings` zamiast w `PUT /users/me`: zmiana przełącznika w aplikacji nie musi przesyłać numeru telefonu, a każde żądanie ma jedną odpowiedzialność.
+- **Migracja V8:** `DEFAULT FALSE` także dla istniejących kont – wybór bezpieczniejszego zachowania bez pytania użytkownika.
+- **Testy S1–S8 1:1:** `PriorityScenariosTest` sprawdza każdy scenariusz z READAI §3 przez HTTP z prawdziwym tokenem (token → potok → odpowiedź), z nazwami testów odpowiadającymi numerom scenariuszy. Przypomnienia z oczekiwanych wyników (S1, S2, S5, S6) są poza zakresem – sprawdzany jest poziom priorytetu.
+- **Do pracy:** rozdział z weryfikacją – tabela S1–S8 z oczekiwanym i otrzymanym wynikiem; raport testów Gradle jako dowód.
+
 ### 2.15. Dopasowanie słów kluczowych: początek wyrazu (2026-12-12, P0-8)
 
 - **Wcześniej:** `content.contains(keyword)` – „pilne” pasowało do „niepilne”, „pomoz” nie pasowało do „pomóż”, a „POMOCY!!!” działało tylko przypadkiem.

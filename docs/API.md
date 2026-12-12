@@ -18,8 +18,9 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **Response (200):** `{"accessToken": "..."}`
 
 **Profil zalogowanego użytkownika**
-* `GET /api/v1/users/me` → `{"email": "jan@example.com", "phoneNumber": "+48 600 100 200"}` (`phoneNumber` = `null` dla kont sprzed V4)
+* `GET /api/v1/users/me` → `{"email": "jan@example.com", "phoneNumber": "+48600100200", "keywordsFromUnknownNumbers": false}` (`phoneNumber` = `null` dla kont sprzed V4; numer w formacie E.164)
 * `PUT /api/v1/users/me` z `{"phoneNumber": "600100200"}` → zmieniony profil; zły format = 400 z polem `fields.phoneNumber`.
+* `PUT /api/v1/users/me/settings` z `{"keywordsFromUnknownNumbers": true}` → zmieniony profil. Ustawienie decyduje, czy słowa kluczowe działają dla numerów spoza kontaktów (READAI §7.2, scenariusze S7/S8); domyślnie `false`. Brak wartości = 400 z polem `fields.keywordsFromUnknownNumbers`. Dla kontaktu z rolą NONE słowa działają zawsze.
 
 **Numery telefonów (od 2026-12-09, P0-5):** w kontaktach, rejestracji i profilu numer można podać w dowolnym typowym zapisie („600 100 200”, „+48 600-100-200”, „0048600100200”). Serwer zapisuje go i zwraca w formacie E.164 (`+48600100200`); numer bez prefiksu kraju jest traktowany jako polski. Nierozpoznany numer albo numer, który użytkownik ma już w kontaktach, daje 400 z `{"message": ..., "fields": {"phoneNumber": ...}}`.
 

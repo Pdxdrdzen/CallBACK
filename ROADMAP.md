@@ -39,6 +39,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Mobile – prototyp | lokalny moduł Expo w Kotlinie (SMS, stan połączeń, filtrowanie połączeń, odczyt powiadomień) i ekran testowy; kompiluje się do APK i działa na Redmi Note 7 (test 2026-11-30) | `mobile/modules/callback-sensors/`, `mobile/App.js` |
 | Aplikacja mobilna (wstępna) | logowanie/rejestracja, konfiguracja kontaktów i słów przy pierwszym uruchomieniu, panel, zakładki Kontakty / Słowa / Telefon; token w expo-secure-store; sprawdzone na Redmi Note 7 z backendem na H2 | mobile/App.js, mobile/src/, docs/FRONTEND.md |
 | Numer telefonu konta | rejestracja wymaga numeru; `GET` / `PUT /api/v1/users/me` zwraca i zmienia numer; migracja V4 (kolumna dopuszcza NULL dla starych kont); 4 testy | `UserController`, `UserProfileServiceImpl`, `V4__user_phone_number.sql` |
+| Słowa od nieznanych numerów (P0-7) | ustawienie `keywordsFromUnknownNumbers` (domyślnie wyłączone) w `GET /users/me` i `PUT /users/me/settings`; `KeywordAnalysisStep` pomija słowa dla nadawcy spoza kontaktów, gdy opcja jest wyłączona; kontakt NONE ma słowa zawsze; migracja V8; scenariusze S1–S8 z READAI §3 jako testy 1:1 przez HTTP (`PriorityScenariosTest`, 12 testów) | `KeywordAnalysisStep`, `UserProfileServiceImpl`, `V8__user_keywords_from_unknown_numbers.sql`, `PriorityScenariosTest` |
 | Repozytorium | aplikacja mobilna śledzona w głównym repo (bez zagnieżdżonego `.git`); build modułu natywnego w `.gitignore` | `mobile/` |
 
 ---
@@ -51,7 +52,6 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 |---|---|---|---|
 | P0-1 | Dokończyć test na telefonie (większość zrobiona 2026-11-30, wyniki w `SPIKE.md`): SMS przy zamkniętej aplikacji **z włączonym Autostartem**, SMS wieloczęściowy, numer zastrzeżony, połączenie wychodzące; po P0-2 – czy odczyt `CallLog` podaje numer i typ (MISSED / REJECTED) | brakuje odpowiedzi, czy SMS-y docierają do zamkniętej aplikacji | mobile |
 | P0-2 | Uprościć prototyp według wyników testu: usunąć RCB (`CellBroadcastProbeReceiver`, `RECEIVE_EMERGENCY_BROADCAST`, klasyfikacja „cellbroadcast”) i odczyt powiadomień (D); **zostawić C** (jedyne źródło działające bez Autostartu); po przejściu B do IDLE odczytać ostatni wpis `CallLog` (numer, typ MISSED / REJECTED / INCOMING / OUTGOING, czas trwania) – to daje też połączenia wychodzące | B nie podaje numeru na MIUI, D zmienia treść SMS-ów, RCB poza zakresem | mobile |
-| P0-7 | (Role i ich punkty – przeniesione do F1, sekcja 3.1.) Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
 
 ### P1 – rdzeń tematu
 
@@ -142,8 +142,8 @@ Znane braki po scaleniu RabbitMQ (do etapu 6):
 - `OutboxEventPublisher` używa `Confirm.isAck()`, oznaczonego w Spring AMQP 4 do usunięcia.
 
 Zmiany w etapach 2–4 wynikające ze wstawki:
-- **Etap 3:** P0-5 (E.164 + UNIQUE) zrobione jako V5 i V6 (2026-12-09). Model zdarzenia (P0-6) zrobiony jako **V7** (2026-12-09); ustawienie „słowa od nieznanych numerów” przechodzi do P0-7 (kolejna wolna migracja: V8). `ContactLookupStep` korzysta z `ContactMatcher.findBySender` (2026-12-09).
-- **Etap 4 (P0-7):** zostaje tylko opcja „słowa od nieznanych numerów”; punkty ról (F1), poziomy słów 25/40/55 i „najsilniejsze słowo zamiast sumy” są zrobione (2026-12-07).
+- **Etap 3:** P0-5 (E.164 + UNIQUE) zrobione jako V5 i V6 (2026-12-09). Model zdarzenia (P0-6) zrobiony jako **V7** (2026-12-09); ustawienie „słowa od nieznanych numerów” zrobione w P0-7 jako V8 (2026-12-12); kolejna wolna migracja: V9. `ContactLookupStep` korzysta z `ContactMatcher.findBySender` (2026-12-09).
+- **Etap 4 (P0-7):** zrobione (2026-12-12). Punkty ról (F1), poziomy słów 25/40/55 i „najsilniejsze słowo zamiast sumy” z 2026-12-07, opcja „słowa od nieznanych numerów” z 2026-12-12; scenariusze S1–S8 mają testy 1:1.
 - **Etap 2 (P1-7):** podstawowy `ApiExceptionHandler` jest; zostaje rozróżnienie 404 / 409 (własne wyjątki zamiast `IllegalArgumentException`).
 
 ### 3.2. Kolejność etapów
@@ -154,7 +154,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 | 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
 | 2. Krytyczne bezpieczeństwo | ~~P0-3~~ (zrobione), ~~P0-4~~ (zrobione), P1-7 | małe zmiany, duży zysk |
 | 3. Model danych v2 | ~~P0-5~~ (zrobione: V5, V6), ~~P0-6~~ (zrobione: V7), P3-2 | po wyniku etapu 1 |
-| 4. Silnik klasyfikacji | P0-7, ~~P0-8~~ (zrobione), P1-1 | testy S1–S8 od razu, to materiał do rozdziału z weryfikacją |
+| 4. Silnik klasyfikacji | ~~P0-7~~ (zrobione: V8, testy S1–S8), ~~P0-8~~ (zrobione), P1-1 | testy S1–S8 od razu, to materiał do rozdziału z weryfikacją |
 | 5. Przypomnienia | P1-2, P1-14 | serce tematu |
 | 6. Kolejki i push | P1-3, P1-4, P1-5, P1-6, P2-7 | |
 | 7. Domknięcie uwierzytelniania | P1-8, P2-1 – P2-5 | przed aplikacją mobilną, bo ona korzysta z refresh tokenów |
@@ -180,6 +180,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-12 | P0-7 (branch `callBACK-p0-7-slowa-od-nieznanych`): ustawienie „słowa kluczowe od nieznanych numerów”, domyślnie wyłączone (READAI §7.2). Migracja V8 `users.keywords_from_unknown_numbers BOOLEAN NOT NULL DEFAULT FALSE`. `PUT /api/v1/users/me/settings`, pole w `GET /users/me`. `KeywordAnalysisStep` pomija słowa, gdy nadawca nie jest kontaktem i opcja jest wyłączona (numer zastrzeżony = nieznany); kontakt NONE ma słowa zawsze. `PriorityScenariosTest`: S1–S8 z READAI §3 1:1 przez HTTP + NONE, numer zastrzeżony, przełączanie i walidacja ustawienia. Testy: 99. Na PostgreSQL: V8, S5 → CRITICAL 80, S7 → LOW 0, S8 → HIGH 55. Kolejna wolna migracja: V9. |
 | 2026-12-12 | P0-8 (branch `callBACK-p0-8-dopasowanie-slow`): `KeywordMatcher` – normalizacja (małe litery `pl`, NFD bez znaków diakrytycznych, „ł”→„l” osobno), podział na wyrazy po znakach innych niż litery i cyfry, dopasowanie po początku wyrazu, liczby jako całe wyrazy, frazy jako kolejne wyrazy. `KeywordAnalysisStep` normalizuje treść raz na SMS. `KeywordServiceImpl`: duplikat po normalizacji i odrzucenie słowa bez liter/cyfr – błąd 400 pod polem `keyword`. Testy: 87 (`KeywordMatcherTest`, `KeywordServiceImplTest`, scenariusz w `IngestionControllerTest`). Na PostgreSQL z RabbitMQ: „POMOZ!!!” od kontaktu LOW przy słowie „pomóż” (55) → 65 HIGH, „to niepilne” → 10 LOW, „pilnego” → HIGH. **Środowisko:** lokalna usługa Windows „RabbitMQ” zajmowała `0.0.0.0:5672`, więc `localhost` trafiał do niej zamiast do kontenera (odmowa logowania `callback_user`) – usługa zatrzymana przez autora. **Znaleziony błąd (poza zakresem):** nieistniejący adres API zwraca 500 zamiast 404 – `ApiExceptionHandler` łapie `NoResourceFoundException` w ogólnym `Exception`. |
 | 2026-12-09 | P0-6 (branch `callBACK-p0-6-model-zdarzenia`): model zdarzenia według READAI §6. Endpoint `POST /api/v1/ingestion/events` zastępuje `/messages` (aplikacja mobilna jeszcze go nie używała). `EventType` z flagami „klasyfikowany” / „ma treść”, `IncomingEventCommand`, `IngestionResult`, `EventIngestionService` (idempotencja po `eventId`, także przy dwóch równoczesnych wysyłkach – łapany `DataIntegrityViolationException` z UNIQUE). Kroki potoku pomijają słowa i punktację dla ANSWERED/OUTGOING; Outbox tylko dla zdarzeń z priorytetem; payload z `eventId` i `type`, bez nadawcy i treści. `SanitizationStep` obcina treść do 2000 znaków. Migracja V7: `event_id`, `event_type` (CHECK), `occurred_at`, `priority_score`, `UNIQUE (recipient_user_id, event_id)`, treść i priorytet mogą być NULL. Testy: 62. Na PostgreSQL: V7 na bazie z istniejącym SMS-em, pełna ścieżka z RabbitMQ (SMS → CRITICAL, powtórka → DUPLICATE, odebrane → bez pusha, numer zastrzeżony → LOW). Kolejna wolna migracja: V8. |
 | 2026-12-09 | P0-3 (branch `callBACK-p0-3-odbiorca-z-tokena`): odbiorca zdarzenia z tokena. `IngestionController` ustala użytkownika z `Principal` (e-mail z JWT), `MessageIngestionPipeline.execute(recipientUserId, command)`, z `IncomingMessageCommand` usunięte `recipientUserId` (Spring Boot ignoruje nieznane pola, więc stary klient nie dostaje błędu, ale nie może już wskazać odbiorcy). `IngestionControllerTest` (3 testy przez MockMvc z filtrami bezpieczeństwa i prawdziwym JWT). Testy: 53. Na PostgreSQL: token A + `recipientUserId` B w JSON-ie → wiadomość u A, B ma 0; bez tokena → 403. Sekcja 3 w API.md. |
