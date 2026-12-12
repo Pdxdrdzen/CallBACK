@@ -1,12 +1,15 @@
 package com.callback.backend.infrastructure.web.controller;
 
+import com.callback.backend.domain.model.KeywordLevel;
 import com.callback.backend.domain.model.PriorityRole;
 import com.callback.backend.infrastructure.messaging.OutboxEventPublisher;
 import com.callback.backend.infrastructure.persistence.entity.ContactEntity;
 import com.callback.backend.infrastructure.persistence.entity.IncomingMessageEntity;
+import com.callback.backend.infrastructure.persistence.entity.KeywordEntity;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.ContactJpaRepository;
 import com.callback.backend.infrastructure.persistence.repository.IncomingMessageJpaRepository;
+import com.callback.backend.infrastructure.persistence.repository.KeywordJpaRepository;
 import com.callback.backend.infrastructure.persistence.repository.OutboxEventJpaRepository;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
 import com.callback.backend.infrastructure.security.JwtService;
@@ -50,6 +53,8 @@ class IngestionControllerTest {
     private IncomingMessageJpaRepository messageRepository;
     @Autowired
     private OutboxEventJpaRepository outboxRepository;
+    @Autowired
+    private KeywordJpaRepository keywordRepository;
     @Autowired
     private JwtService jwtService;
 
@@ -188,6 +193,22 @@ class IngestionControllerTest {
         assertNull(saved.getCalculatedPriority());
         assertNull(saved.getPriorityScore());
         assertEquals(0, outboxEntriesFor(eventId));
+    }
+
+    @Test
+    void keywordMatchesWithoutPolishCharactersAndPunctuationButNotInsideWord() throws Exception {
+        contactRepository.save(ContactEntity.builder()
+                .user(alice).name("Kolega").phoneNumber("+48600100400").priorityRole(PriorityRole.LOW).build());
+        keywordRepository.save(KeywordEntity.builder().user(alice).keyword("pomóż").weight(KeywordLevel.HIGHEST.points()).build());
+        keywordRepository.save(KeywordEntity.builder().user(alice).keyword("pilne").weight(KeywordLevel.HIGHEST.points()).build());
+
+        send(alice, event(UUID.randomUUID(), "SMS", "600100400", "POMOZ!!! 🚑"))
+                .andExpect(jsonPath("$.priority").value("HIGH"))
+                .andExpect(jsonPath("$.score").value(65));
+
+        send(alice, event(UUID.randomUUID(), "SMS", "600100400", "to niepilne"))
+                .andExpect(jsonPath("$.priority").value("LOW"))
+                .andExpect(jsonPath("$.score").value(10));
     }
 
     @Test

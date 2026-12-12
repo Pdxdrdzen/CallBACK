@@ -13,6 +13,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.17. `localhost:5672` trafiał do innego RabbitMQ niż kontener (2026-12-12)
+
+- **Objaw:** aplikacja nie startowała – `ACCESS_REFUSED` dla `callback_user`, choć w kontenerze `rabbitmqctl authenticate_user` działał, a w logu brokera nie było żadnej odmowy.
+- **Przyczyna:** na Windowsie była zainstalowana i uruchamiana automatycznie usługa „RabbitMQ”. Po restarcie komputera zajęła `0.0.0.0:5672` (IPv4) przed Dockerem, który dostał port tylko na IPv6. Java łączy się z `localhost` po IPv4, więc trafiała do lokalnej usługi bez użytkownika `callback_user`. Brak wpisów w logu kontenera był wskazówką, że połączenie w ogóle do niego nie dociera.
+- **Diagnoza:** `Get-NetTCPConnection -LocalPort 5672 -State Listen` pokazał dwa procesy: `erl` (usługa) i `com.docker.backend`.
+- **Rozwiązanie:** zatrzymanie lokalnej usługi. Zostaje w trybie automatycznym, więc po restarcie problem może wrócić – wtedy `Set-Service RabbitMQ -StartupType Manual` (wymaga administratora).
+- **Wniosek do pracy:** port w `docker-compose.yml` jest wystawiony na wszystkich interfejsach; kolizja z lokalnie zainstalowanym brokerem to typowa pułapka środowiska deweloperskiego, warta wzmianki w instrukcji uruchomienia.
+
 ### 1.16. RabbitMQ po przejściu na Spring Boot 4: Jackson 3, zaufane pakiety i pętla ponowień (2026-12-09)
 
 - **Problem 1 – kompilacja:** kod RabbitMQ powstał na Boot 3.3.5 i używał `com.fasterxml.jackson.databind.JsonNode/ObjectMapper` oraz `Jackson2JsonMessageConverter`. Spring Boot 4 dostarcza **Jacksona 3**, który zmienił pakiet na `tools.jackson.databind`; w Spring AMQP 4 konwerter nazywa się `JacksonJsonMessageConverter`. (Adnotacje `com.fasterxml.jackson.annotation` zostały w starym pakiecie.)
@@ -129,6 +137,24 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
+- **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.15. Dopasowanie słów kluczowych: początek wyrazu (2026-12-12, P0-8)
+
+- **Wcześniej:** `content.contains(keyword)` – „pilne” pasowało do „niepilne”, „pomoz” nie pasowało do „pomóż”, a „POMOCY!!!” działało tylko przypadkiem.
+- **Normalizacja:** małe litery według `Locale pl`, „ł”→„l”, NFD i usunięcie znaków łączących (`\p{M}`). Ta sama funkcja dla treści SMS-a i słowa kluczowego, więc obie strony zawsze mają tę samą postać.
+- **Wyrazy:** podział po wszystkim, co nie jest literą ani cyfrą (`[^\p{L}\p{N}]+`) – interpunkcja, emoji i spacje to separatory.
+- **Odmiana – decyzja:** READAI §7.3 dawał dwie drogi: kilka form wpisywanych przez użytkownika albo dopasowanie po początku słowa. Wybrane **dopasowanie po początku wyrazu, domyślnie dla każdego słowa**:
+  - zakotwiczenie na początku wyrazu załatwia „pilne” ≠ „niepilne”;
+  - polska odmiana jest głównie końcówkowa: „pomoc” → „pomocy”, „pomocą”; „pilne” → „pilnego”; „szpital” → „szpitalu”;
+  - tańszy fałszywy alarm (np. „tata” w „tatar”) zgodnie z zasadą z §2.2;
+  - jedna reguła do wyjaśnienia w UI („słowo pasuje do początku wyrazu”), bez składni z gwiazdką.
+  Formy ze zmianą tematu („pomoc” / „pomóż”, „wypadek” / „wypadku”) użytkownik dodaje jako osobne słowa – albo wpisuje wspólny początek („wypad”).
+- **Liczby:** dopasowanie tylko całego wyrazu – „112” nie może pasować do „1120”, a liczby się nie odmieniają.
+- **Frazy:** „nie żyje” pasuje tylko do kolejnych wyrazów, więc „nie, on żyje” nie wywołuje alarmu.
+- **Duplikaty:** porównywane po normalizacji, bo „pomoz” i „pomóż” działają identycznie. Słowo zapisane jest tak, jak je wpisano (z ogonkami) – do wyświetlania.
+- **Wydajność:** treść SMS-a normalizowana raz na zdarzenie; słów kluczowych jest kilka–kilkanaście na użytkownika, więc dopasowanie liniowe wystarcza.
+- **Do pracy:** rozdział o algorytmie – tabela przypadków z `KeywordMatcherTest` (pasuje / nie pasuje) jako dowód działania reguł; dyskusja kompromisu precyzja / czułość.
 
 ### 2.3. Lokalny alarm bez internetu (2026-11-30)
 
