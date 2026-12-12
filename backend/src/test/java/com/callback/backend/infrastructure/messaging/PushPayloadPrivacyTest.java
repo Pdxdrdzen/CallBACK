@@ -70,7 +70,7 @@ class PushPayloadPrivacyTest {
 
         consumer.processMessage(payload, "CRITICAL");
 
-        assertThat(output.getAll()).contains("[FCM DRY-RUN] EVENT messageId=" + outbox.getAggregateId());
+        assertThat(output.getAll()).contains("push pominięty: EVENT messageId=" + outbox.getAggregateId());
         assertThat(output.getAll()).doesNotContain("4711", "sejfu", "600700800", "Nieznany");
     }
 
@@ -81,7 +81,7 @@ class PushPayloadPrivacyTest {
 
         var data = FcmNotificationService.data(reminder);
 
-        assertThat(data).containsOnlyKeys("kind", "priority", "reminderId", "messageCount", "missedCallCount",
+        assertThat(data).containsOnlyKeys("kind", "priority", "channelId", "reminderId", "messageCount", "missedCallCount",
                 "firstEventAt", "reminderNumber");
         assertThat(data.get("kind")).isEqualTo("REMINDER");
         assertThat(data.get("missedCallCount")).isEqualTo("1");

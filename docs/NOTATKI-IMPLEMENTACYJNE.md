@@ -153,6 +153,17 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.21. Tokeny urządzeń i wysyłka FCM (2026-12-12, P1-5)
+
+- **Tabela `user_devices`, token UNIQUE w całej tabeli:** token FCM należy do instalacji aplikacji, a nie do osoby. Gdy na tym samym telefonie zaloguje się inne konto, token przechodzi na nie – inaczej poprzedni użytkownik dostawałby pushe (z identyfikatorami) na cudzy telefon.
+- **Kilka urządzeń na użytkownika:** push idzie na wszystkie (telefon i np. tablet).
+- **Token w treści DELETE, a nie w adresie:** adresy żądań trafiają do logów serwerów i proxy, a token pozwala wysyłać pushe na dany telefon.
+- **`FcmGateway` – cienka warstwa nad Firebase:** zwraca SENT / DRY_RUN / INVALID_TOKEN albo rzuca `FcmTemporaryException`. Logika (które tokeny usuwać, kiedy ponawiać) jest w `FcmNotificationService` i da się ją przetestować bez prawdziwego FCM (w testach `FcmGateway` jest zastąpiony).
+- **Rozróżnienie błędów:** nieaktualny token (aplikacja odinstalowana – kody UNREGISTERED, INVALID_ARGUMENT, SENDER_ID_MISMATCH) jest usuwany od razu, bo ponawianie nic nie da. Chwilowy błąd (sieć, limit, niedostępność FCM) jest rzucany dalej, żeby kolejka ponowiła wiadomość (P1-3) – ale dopiero po próbie wysłania na pozostałe urządzenia, żeby awaria jednego nie blokowała drugiego.
+- **Koszt ponowienia:** wiadomość ponowiona po chwilowym błędzie trafi drugi raz na urządzenia, na które już dotarła. Duplikat pusha jest mniej szkodliwy niż jego brak; aplikacja może je rozpoznać po `messageId` / `reminderId`.
+- **Kanał w danych (`channelId`):** przy wiadomości z samymi danymi kanał wybiera aplikacja przy wyświetlaniu, więc serwer go podpowiada. Ustawienia kanałów (dźwięk, wibracja, DND) – P1-6 i P1-12.
+- **Bez prawdziwego klucza Firebase** (`firebase-service-account.json`) wysyłka działa w trybie symulacji z wpisem w logu – pełna ścieżka do sprawdzenia z telefonem.
+
 ### 2.20. Push bez treści: jeden PushPayload (2026-12-12, P1-4, P2-7)
 
 - **Problem:** payload był sklejany przez `String.format` (podatne na błędy przy cudzysłowach), przypomnienie miało inny kształt niż zdarzenie, a konsument szukał pól `sender` i `content`, których od P0-6 nie ma – stąd zawsze „Nieznany”. Do tego log `FCM DRY-RUN` wypisywał treść SMS-a.
