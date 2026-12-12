@@ -3,6 +3,7 @@ package com.callback.backend.config;
 //import com.callback.backend.infrastructure.web.filter.JwtAuthenticationFilter;
 //import com.callback.backend.infrastructure.web.filter.RateLimitingFilter;
 import com.callback.backend.infrastructure.web.filter.JwtAuthenticationFilter;
+import com.callback.backend.infrastructure.web.filter.RateLimitFilter;
 import com.callback.backend.application.auth.RefreshTokenProperties;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +22,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties(RefreshTokenProperties.class)
+@EnableConfigurationProperties({RefreshTokenProperties.class, RateLimitProperties.class})
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -29,6 +30,7 @@ public class SecurityConfig {
             "{\"message\":\"Brak lub nieważny token dostępu. Odśwież token albo zaloguj się ponownie.\",\"fields\":{}}";
 
     private final JwtAuthenticationFilter jwtAuthFilter;
+    private final RateLimitProperties rateLimitProperties;
 
 
     //    private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -84,6 +86,10 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
+        if (rateLimitProperties.enabled()) {
+            // Za filtrem JWT: limit zdarzeń liczony jest na zalogowanego użytkownika (P2-1).
+            http.addFilterAfter(new RateLimitFilter(rateLimitProperties), JwtAuthenticationFilter.class);
+        }
 
 
 
