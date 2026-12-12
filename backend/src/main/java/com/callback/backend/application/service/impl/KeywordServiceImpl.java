@@ -3,6 +3,8 @@ package com.callback.backend.application.service.impl;
 import com.callback.backend.application.dto.CreateKeywordRequest;
 import com.callback.backend.application.dto.KeywordResponse;
 import com.callback.backend.application.service.KeywordService;
+import com.callback.backend.common.exception.InvalidFieldException;
+import com.callback.backend.common.text.KeywordMatcher;
 import com.callback.backend.domain.model.KeywordLevel;
 import com.callback.backend.infrastructure.persistence.entity.KeywordEntity;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
@@ -33,9 +35,16 @@ public class KeywordServiceImpl implements KeywordService {
                 .orElseThrow(() -> new IllegalArgumentException(NO_USER));
 
         String normalizedWord = request.keyword().trim().toLowerCase(POLISH);
+        List<String> words = KeywordMatcher.words(normalizedWord);
 
-        if (keywordRepository.existsByUserIdAndKeywordIgnoreCase(user.getId(), normalizedWord)) {
-            throw new IllegalArgumentException("To słowo kluczowe już istnieje.");
+        if (words.isEmpty()) {
+            throw new InvalidFieldException("keyword", "Słowo kluczowe musi zawierać litery lub cyfry.");
+        }
+        // „pomóż” i „pomoz” dopasowują się tak samo (READAI §7.3), więc to ten sam wpis.
+        boolean duplicate = keywordRepository.findAllByUserId(user.getId()).stream()
+                .anyMatch(existing -> KeywordMatcher.words(existing.getKeyword()).equals(words));
+        if (duplicate) {
+            throw new InvalidFieldException("keyword", "To słowo kluczowe już istnieje.");
         }
 
         KeywordEntity keyword = KeywordEntity.builder()
