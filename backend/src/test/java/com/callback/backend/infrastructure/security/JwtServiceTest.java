@@ -1,7 +1,11 @@
 package com.callback.backend.infrastructure.security;
 
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
+import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Test;
+
+import java.util.Date;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,6 +20,7 @@ class JwtServiceTest {
 
     private static UserEntity user(String email) {
         UserEntity user = new UserEntity();
+        user.setId(UUID.randomUUID());
         user.setEmail(email);
         return user;
     }
@@ -39,12 +44,25 @@ class JwtServiceTest {
     }
 
     @Test
-    void generatedTokenIsValidAndCarriesEmail() {
+    void generatedTokenIsValidAndCarriesUserIdAndEmail() {
         JwtService service = new JwtService(SECRET_A, ONE_HOUR);
-        String token = service.generateToken(user("babcia@example.com"));
+        UserEntity user = user("babcia@example.com");
+        String token = service.generateToken(user);
 
         assertTrue(service.isTokenValid(token));
-        assertEquals("babcia@example.com", service.extractEmail(token));
+        JwtService.TokenClaims claims = service.parse(token).orElseThrow();
+        assertEquals(user.getId(), claims.userId());
+        assertEquals("babcia@example.com", claims.email());
+    }
+
+    @Test
+    void legacyTokenWithEmailSubjectIsRejected() {
+        // Token sprzed P2-3: subject = e-mail, poprawnie podpisany i ważny.
+        String legacy = Jwts.builder().subject("babcia@example.com")
+                .expiration(new Date(System.currentTimeMillis() + ONE_HOUR))
+                .signWith(JwtService.buildKey(SECRET_A)).compact();
+
+        assertTrue(new JwtService(SECRET_A, ONE_HOUR).parse(legacy).isEmpty());
     }
 
     @Test

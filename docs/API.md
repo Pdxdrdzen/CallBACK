@@ -21,7 +21,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 
 **Tokeny (od 2026-12-12, P1-8).** Rejestracja, logowanie i odświeżenie zwracają:
 `{"accessToken": "eyJ...", "refreshToken": "q3Xv...", "tokenType": "Bearer", "expiresIn": 900, "refreshExpiresIn": 2592000}`
-* `accessToken` – JWT do nagłówka `Authorization: Bearer …`, ważny 15 min (`expiresIn` w sekundach).
+* `accessToken` – JWT do nagłówka `Authorization: Bearer …`, ważny 15 min (`expiresIn` w sekundach). Od P2-3 `sub` = id użytkownika, e-mail w claimie `email`; token usuniętego konta i token w starym formacie (sprzed P2-3) → `401`.
 * `refreshToken` – ważny 30 dni, **jednorazowy**: służy tylko do odświeżenia i nie działa jako access token.
 * **Odświeżenie:** `POST /api/v1/auth/refresh` z `{"refreshToken": "..."}` → nowa para; stary refresh token przestaje działać. Aplikacja powinna zapisać nowy refresh token przed kolejnym użyciem.
 * **Ponowne użycie zużytego refresh tokenu** (np. skopiowanego) unieważnia wszystkie tokeny z tego logowania → `401`, trzeba się zalogować ponownie. Inne urządzenia (osobne logowania) działają dalej.
