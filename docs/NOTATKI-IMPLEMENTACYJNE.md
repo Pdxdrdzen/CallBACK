@@ -160,6 +160,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.26. Logowanie w stałym czasie i e-maile małymi literami (2026-12-12, P2-2, P2-4)
+
+- **Atak czasowy:** komunikat błędu był ten sam dla złego hasła i nieznanego e-maila (P1-7), ale czas nie – BCrypt (koszt 12) liczył się tylko dla istniejącego konta, więc nieznany e-mail dostawał odpowiedź ok. 0,25 s szybciej. Po czasie dało się ustalić, które adresy mają konto (enumeracja kont). Teraz nieznany e-mail jest porównywany z hashem-atrapą liczonym przy starcie tym samym koderem (ten sam koszt). Test mierzy oba czasy; dokładny pomiar do pracy można zrobić na PostgreSQL.
+- **Co zostaje:** rejestracja nadal mówi wprost „adres zajęty” (409) – bez tego użytkownik nie wiedziałby, czemu nie może założyć konta. Przy limicie prób (P2-1) masowe sprawdzanie tą drogą jest powolne.
+- **E-maile:** „Jan@x.pl” i „jan@x.pl” były dwoma kontami, a logowanie zależało od wielkości liter (np. autokorekta telefonu zmienia pierwszą literę na wielką). Normalizacja w jednym miejscu (`Emails.normalize`) przy wejściu – w bazie jedna postać, więc zwykły indeks UNIQUE wystarczy.
+- **Migracja ostrożna:** V14 nie łączy kont – gdyby istniały „Jan@x.pl” i „jan@x.pl”, oba zostają bez zmian (połączenie danych wymaga decyzji człowieka). Konto z wielkimi literami nie zaloguje się wtedy, dopóki adres nie zostanie poprawiony ręcznie.
+
 ### 2.25. Limit prób (2026-12-12, P2-1)
 
 - **Algorytm:** kubełek tokenów (Bucket4j) – pozwala na krótki wybuch (np. kilka SMS-ów naraz z grupy) i równomiernie odnawia limit, zamiast resetować go co pełną minutę (okno stałe przepuszcza podwójną liczbę żądań na granicy okien).

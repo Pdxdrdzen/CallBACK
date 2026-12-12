@@ -8,14 +8,18 @@ import com.callback.backend.application.service.AuthService;
 import com.callback.backend.common.exception.ConflictException;
 import com.callback.backend.common.exception.InvalidCredentialsException;
 import com.callback.backend.common.phone.PhoneNumbers;
+import com.callback.backend.common.text.Emails;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
 
 import com.callback.backend.infrastructure.security.JwtService;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -26,17 +30,26 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
 
+    /** Hash losowego hasła tym samym koderem (ten sam koszt BCrypt), liczony raz przy starcie. */
+    private String dummyPasswordHash;
+
+    @PostConstruct
+    void initDummyHash() {
+        dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
 
-        if (userJpaRepository.existsByEmail(request.email())) {
+        String email = Emails.normalize(request.email());
+        if (userJpaRepository.existsByEmail(email)) {
             throw new ConflictException("email", "Użytkownik o podanym adresie email już istnieje.");
         }
 
 
         UserEntity user = UserEntity.builder()
-                .email(request.email())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .phoneNumber(PhoneNumbers.requireE164(request.phoneNumber()))
                 .role("STANDARD")
@@ -53,11 +66,14 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
 
-        UserEntity user = userJpaRepository.findByEmail(request.email())
-                .orElseThrow(InvalidCredentialsException::new);
+        UserEntity user = userJpaRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
-
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        // P2-2: hasło jest sprawdzane BCryptem zawsze, także dla nieistniejącego konta (z hashem-atrapą).
+        // Inaczej odpowiedź dla nieznanego e-maila przychodzi ok. 0,25 s szybciej i po czasie odpowiedzi
+        // można ustalić, które adresy mają konto.
+        String hash = user != null ? user.getPasswordHash() : dummyPasswordHash;
+        boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
+        if (user == null || !passwordMatches) {
             throw new InvalidCredentialsException();
         }
 

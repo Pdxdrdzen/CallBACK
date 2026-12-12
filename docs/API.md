@@ -17,6 +17,8 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **Body:** `{"email": "jan@example.com", "password": "min8znakow", "phoneNumber": "+48 600 100 200"}` – numer wymagany od migracji V4, walidacja jak w kontaktach.
 * **Response (200):** para tokenów jak przy logowaniu (niżej).
 
+**E-mail (od 2026-12-12, P2-4):** przy rejestracji i logowaniu adres jest zapisywany i porównywany małymi literami bez spacji na brzegach – „Jan@Example.PL” i „jan@example.pl” to to samo konto (drugie konto → 409).
+
 **Tokeny (od 2026-12-12, P1-8).** Rejestracja, logowanie i odświeżenie zwracają:
 `{"accessToken": "eyJ...", "refreshToken": "q3Xv...", "tokenType": "Bearer", "expiresIn": 900, "refreshExpiresIn": 2592000}`
 * `accessToken` – JWT do nagłówka `Authorization: Bearer …`, ważny 15 min (`expiresIn` w sekundach).
