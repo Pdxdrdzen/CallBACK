@@ -8,13 +8,15 @@ import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.IncomingMessageJpaRepository;
 import com.callback.backend.infrastructure.persistence.repository.OutboxEventJpaRepository;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
+import com.callback.backend.application.push.PushPayload;
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Zapisuje zdarzenie i – dla zdarzeń z priorytetem – wpis Outbox w jednej transakcji.
- * Payload niesie tylko identyfikatory, typ i poziom: bez nadawcy i treści SMS-a (READAI §10, RODO).
+ * Payload ({@link PushPayload}) niesie tylko identyfikatory, typ i poziom: bez nadawcy i treści SMS-a (READAI §10, RODO).
  */
 @Component
 @RequiredArgsConstructor
@@ -23,6 +25,7 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
     private final IncomingMessageJpaRepository incomingMessageRepository;
     private final OutboxEventJpaRepository outboxEventRepository;
     private final UserJpaRepository userRepository;
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
@@ -56,15 +59,8 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
             return;
         }
 
-        String jsonPayload = String.format(
-                "{\"messageId\":\"%s\",\"eventId\":\"%s\",\"recipientUserId\":\"%s\",\"type\":\"%s\",\"priority\":\"%s\",\"score\":%d}",
-                savedMessage.getId(),
-                savedMessage.getEventId(),
-                recipient.getId(),
-                context.getEffectiveType(),
-                context.getFinalPriorityLevel(),
-                context.getPriorityScore()
-        );
+        String jsonPayload = objectMapper.writeValueAsString(PushPayload.event(
+                recipient.getId(), context.getFinalPriorityLevel(), savedMessage.getId(), context.getEffectiveType()));
 
         OutboxEventEntity outboxEvent = OutboxEventEntity.builder()
                 .aggregateType("INCOMING_MESSAGE")

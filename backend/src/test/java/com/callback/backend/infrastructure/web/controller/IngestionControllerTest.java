@@ -100,7 +100,13 @@ class IngestionControllerTest {
     }
 
     private long outboxEntriesFor(UUID eventId) {
-        return outboxRepository.findAll().stream().filter(e -> e.getPayload().contains(eventId.toString())).count();
+        // Payload niesie id zapisanego zdarzenia (messageId), a nie eventId z telefonu (P1-4).
+        return messageRepository.findAll().stream()
+                .filter(m -> m.getEventId().equals(eventId))
+                .mapToLong(m -> outboxRepository.findAll().stream()
+                        .filter(e -> e.getAggregateId().equals(m.getId().toString()))
+                        .count())
+                .sum();
     }
 
     @Test

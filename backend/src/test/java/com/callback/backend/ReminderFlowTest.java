@@ -75,7 +75,8 @@ class ReminderFlowTest {
 
     @Test
     void s1CriticalSmsOpensReminderEvery5Minutes() throws Exception {
-        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC);
+        // Baza przechowuje mikrosekundy, więc porównujemy z czasem obciętym do mikrosekund.
+        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
         event("SMS", BABCIA, "ok", before);
 
         JsonNode reminder = onlyOpenReminder();
@@ -98,7 +99,8 @@ class ReminderFlowTest {
 
     @Test
     void s6HighReminderEvery30Minutes() throws Exception {
-        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC);
+        // Baza przechowuje mikrosekundy, więc porównujemy z czasem obciętym do mikrosekund.
+        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
         event("SMS", SLABO_ZNANY, "POMOCY", before);
 
         JsonNode reminder = onlyOpenReminder();
@@ -279,7 +281,8 @@ class ReminderFlowTest {
         List<OutboxEventEntity> pushes = reminderPushes(id);
         assertThat(pushes).hasSize(1);
         JsonNode payload = objectMapper.readTree(pushes.get(0).getPayload());
-        assertThat(payload.get("type").asText()).isEqualTo("REMINDER");
+        assertThat(payload.get("kind").asText()).isEqualTo("REMINDER");
+        assertThat(payload.get("reminderId").asText()).isEqualTo(id.toString());
         assertThat(payload.get("priority").asText()).isEqualTo("CRITICAL");
         assertThat(payload.get("messageCount").asInt()).isEqualTo(1);
         assertThat(pushes.get(0).getPayload()).doesNotContain("tajna", BABCIA);

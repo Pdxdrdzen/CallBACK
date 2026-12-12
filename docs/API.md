@@ -255,4 +255,28 @@ Zdarzenie `ANSWERED_CALL` od osoby albo `OUTGOING_CALL` do niej (także nieodebr
 
 ### Push z przypomnieniem
 Monitor zapisuje push do Outbox (`event_type` = `REMINDER_DUE`), dalej idzie tą samą drogą co zwykłe powiadomienie. Payload bez nadawcy i treści (READAI §10):
-`{"type": "REMINDER", "reminderId": "...", "recipientUserId": "...", "priority": "CRITICAL", "messageCount": 1, "missedCallCount": 1, "firstEventAt": "...", "reminderNumber": 1}`
+`{"kind": "REMINDER", "recipientUserId": "...", "priority": "CRITICAL", "reminderId": "...", "messageCount": 1, "missedCallCount": 1, "firstEventAt": "...", "reminderNumber": 1}` (format opisany w sekcji 5).
+
+## 5. Push (P1-4, od 2026-12-12)
+
+Każdy push (wiadomość w RabbitMQ i dane w FCM) ma ten sam format `PushPayload` – **bez nadawcy i treści SMS-a** (READAI §10). Aplikacja buduje tekst powiadomienia sama, po pobraniu szczegółów z API.
+
+| Pole | `EVENT` (nowe zdarzenie) | `REMINDER` (przypomnienie) |
+|---|---|---|
+| `kind` | `EVENT` | `REMINDER` |
+| `recipientUserId`, `priority` | tak | tak |
+| `messageId`, `eventType` | tak (SMS operatora jako `MISSED_CALL`) | – |
+| `reminderId`, `messageCount`, `missedCallCount`, `firstEventAt`, `reminderNumber` | – | tak |
+
+Przykład `EVENT`: `{"kind": "EVENT", "recipientUserId": "...", "priority": "CRITICAL", "messageId": "...", "eventType": "SMS"}`
+
+W FCM to wiadomość z samymi danymi (`data`, wszystkie wartości jako napisy), bez `notification`. CRITICAL i HIGH mają priorytet FCM „high” (budzi telefon), MEDIUM i LOW – „normal”. Dane zawierają też `channelId` – kanał Androida, na którym aplikacja pokazuje powiadomienie: `callback_critical`, `callback_high`, `callback_medium`, `callback_low` (od P1-5).
+
+## 6. Urządzenia – tokeny FCM (P1-5, od 2026-12-12)
+
+Aplikacja rejestruje token FCM po zalogowaniu i przy każdej jego zmianie (`onTokenRefresh`), a przy wylogowaniu go usuwa. Push idzie na wszystkie urządzenia użytkownika.
+
+* **Rejestracja:** `POST /api/v1/users/me/devices` z `{"token": "<token FCM>"}` → `204 No Content`. Ponowna rejestracja tego samego tokena tylko go odświeża. Token zarejestrowany wcześniej przez inne konto (zmiana konta na tym samym telefonie) przechodzi na zalogowanego użytkownika.
+* **Wyrejestrowanie:** `DELETE /api/v1/users/me/devices` z `{"token": "..."}` → `204`. Token jest w treści, a nie w adresie, żeby nie trafiał do logów serwera. Nieznany albo cudzy token niczego nie zmienia (też `204`).
+* **Błędy:** pusty token → `400` z `fields.token`.
+* **Po stronie serwera:** brak urządzeń → push pominięty (zdarzenie jest w historii); token odrzucony przez FCM jako nieaktualny → usuwany; chwilowy błąd FCM → wiadomość wraca do ponowienia.

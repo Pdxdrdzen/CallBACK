@@ -1,5 +1,6 @@
 package com.callback.backend.application.service;
 
+import com.callback.backend.application.push.PushPayload;
 import com.callback.backend.config.ReminderProperties;
 import com.callback.backend.domain.model.ReminderStatus;
 import com.callback.backend.infrastructure.persistence.entity.OutboxEventEntity;
@@ -17,9 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -86,15 +85,9 @@ public class ReminderMonitor {
 
     /** Bez nadawcy i treści SMS-ów (READAI §10): aplikacja pobiera szczegóły po {@code reminderId}. */
     private String payload(ReminderEntity reminder) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("type", "REMINDER");
-        payload.put("reminderId", reminder.getId().toString());
-        payload.put("recipientUserId", reminder.getUser().getId().toString());
-        payload.put("priority", reminder.getLevel().name());
-        payload.put("messageCount", reminder.getMessageCount());
-        payload.put("missedCallCount", reminder.getMissedCallCount());
-        payload.put("firstEventAt", reminder.getFirstEventAt().toString());
-        payload.put("reminderNumber", reminder.getRemindersSent());
-        return objectMapper.writeValueAsString(payload);
+        return objectMapper.writeValueAsString(PushPayload.reminder(
+                reminder.getUser().getId(), reminder.getLevel(), reminder.getId(),
+                reminder.getMessageCount(), reminder.getMissedCallCount(), reminder.getFirstEventAt(),
+                reminder.getRemindersSent()));
     }
 }
