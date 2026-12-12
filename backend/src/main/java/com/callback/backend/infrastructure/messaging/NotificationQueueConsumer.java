@@ -1,19 +1,26 @@
 package com.callback.backend.infrastructure.messaging;
 
+import com.callback.backend.application.push.PushPayload;
 import com.callback.backend.config.RabbitMQConfig;
 import com.callback.backend.infrastructure.notification.FcmNotificationService;
-import tools.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Odbiera wiadomości z kolejek priorytetów i przekazuje je do FCM. Wiadomość to {@link PushPayload}:
+ * same identyfikatory i poziom, bez nadawcy i treści (P1-4), więc w logach też ich nie ma (P2-7).
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class NotificationQueueConsumer {
 
     private final FcmNotificationService fcmNotificationService;
+    private final ObjectMapper objectMapper;
 
     @RabbitListener(queues = RabbitMQConfig.QUEUE_CRITICAL, concurrency = "2-4")
     public void handleCriticalMessage(JsonNode payload) {
@@ -30,16 +37,9 @@ public class NotificationQueueConsumer {
         processMessage(payload, "STANDARD");
     }
 
-    private void processMessage(JsonNode payload, String queueLevel) {
-        String userId = payload.path("recipientUserId").asText(payload.path("userId").asText("unknown"));
-        String priority = payload.path("priority").asText(queueLevel);
-        String sender = payload.path("senderIdentifier").asText(payload.path("sender").asText("Nieznany"));
-        String content = payload.path("sanitizedContent").asText(payload.path("content").asText(""));
-
-        log.info("Odebrano zdarzenie z kolejki [{}]: userId={}, nadawca={}", queueLevel, userId, sender);
-
-        // Docelowo tutaj pobierzemy tokeny urządzeń użytkownika z bazy (tabela user_devices)
-        String mockDeviceToken = null;
-        fcmNotificationService.sendPushNotification(userId, mockDeviceToken, priority, sender, content);
+    void processMessage(JsonNode json, String queueLevel) {
+        PushPayload payload = objectMapper.treeToValue(json, PushPayload.class);
+        log.info("Odebrano z kolejki [{}]: {}", queueLevel, payload.toLogString());
+        fcmNotificationService.send(payload);
     }
 }

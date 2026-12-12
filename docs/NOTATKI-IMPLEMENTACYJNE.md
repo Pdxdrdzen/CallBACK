@@ -153,6 +153,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.20. Push bez treści: jeden PushPayload (2026-12-12, P1-4, P2-7)
+
+- **Problem:** payload był sklejany przez `String.format` (podatne na błędy przy cudzysłowach), przypomnienie miało inny kształt niż zdarzenie, a konsument szukał pól `sender` i `content`, których od P0-6 nie ma – stąd zawsze „Nieznany”. Do tego log `FCM DRY-RUN` wypisywał treść SMS-a.
+- **Decyzja:** rekord `PushPayload` z polem `kind` (EVENT / REMINDER) i `@JsonInclude(NON_NULL)`. Ten sam typ zapisuje Outbox i czyta konsument, więc format jest w jednym miejscu.
+- **Prywatność jako właściwość danych, a nie dyscyplina w logach:** skoro w payloadzie nie ma nadawcy ani treści, to nie trafią do brokera, do Google (FCM) ani do logów – niezależnie od tego, kto i gdzie coś zaloguje. `toLogString()` daje opis z samymi identyfikatorami. Test przechwytuje wyjście aplikacji i sprawdza, że treść i numer się w nim nie pojawiają.
+- **FCM: wiadomość z samymi danymi (`data`), bez `notification`:** tytuł „Wiadomość od: Babcia” i treść SMS-a w `notification` szłyby przez serwery Google. Aplikacja dostaje identyfikator i poziom, pobiera szczegóły z API i sama buduje tekst (READAI §8.2). Priorytet FCM „high” dla CRITICAL/HIGH, bo tylko on budzi telefon w trybie Doze.
+- **Koszt:** bez internetu aplikacja nie pokaże nadawcy z pusha – ale bez internetu push i tak nie dotrze; ten przypadek pokrywa lokalny alarm (READAI §8.6).
+
 ### 2.19. SMS-y operatora o nieodebranym połączeniu (2026-12-12, P1-14)
 
 - **Problem (SPIKE, notatki §1.2):** po nieodebranym połączeniu operator wysłał 2 SMS-y „Numer … dzwonil do Ciebie … ale nie nagral wiadomosci” z numerem dzwoniącego jako nadawcą. Dla serwera to były zwykłe SMS-y od babci, więc jedno połączenie dawało 3 zdarzenia CRITICAL, 3 pushe i liczniki „2 wiadomości i 1 połączenie”.
