@@ -160,6 +160,12 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.28. Nagłówki bezpieczeństwa i `/error` (2026-12-12, P2-5)
+
+- **Po co nagłówki w API dla aplikacji mobilnej:** telefon ich nie potrzebuje, ale API jest dostępne też z przeglądarki (np. ktoś otworzy adres). `nosniff` blokuje interpretację JSON jako skryptu, `X-Frame-Options`/`frame-ancestors` – osadzanie w ramce (clickjacking), CSP `default-src 'none'` – ładowanie czegokolwiek, `Referrer-Policy` – wyciek adresu z parametrami. To tani zestaw z rekomendacji OWASP dla REST API.
+- **HSTS tylko po HTTPS:** Spring Security wysyła go tylko na bezpiecznym połączeniu (RFC 6797 zabrania go po HTTP), więc lokalnie go nie widać; zadziała po wdrożeniu za TLS.
+- **`/error`:** `permitAll` dla `/error` pozwalał każdemu wywołać stronę błędu bez tokenu (np. sondować serwer). Potrzebne jest tylko wewnętrzne przekierowanie kontenera na stronę błędu po wyjątku – dlatego dozwolony jest typ dyspozycji `ERROR`, a nie adres. Bez tego zalogowany użytkownik dostałby przy awarii 401 zamiast właściwego błędu (w trybie bezstanowym kontekst bezpieczeństwa nie przechodzi na przekierowanie).
+
 ### 2.27. Filtr JWT sprawdza konto, `userId` w tokenie (2026-12-12, P2-3)
 
 - **Problem:** filtr ufał samemu podpisowi – token usuniętego (albo zablokowanego w przyszłości) konta działał do wygaśnięcia, a przy starym 24-godzinnym tokenie to była cała doba.
