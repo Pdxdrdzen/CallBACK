@@ -153,6 +153,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.22. Ponawianie, DLQ i potwierdzenia publikacji (2026-12-12, P1-3)
+
+- **Ponawianie w konsumencie, a nie przez ponowne wstawienie do kolejki:** `default-requeue-rejected=false` (od 2026-12-07) zatrzymało nieskończoną pętlę, ale każdy błąd od razu kończył się w DLQ – także chwilowy błąd FCM. Teraz konsument ponawia 3 razy z rosnącym odstępem (1 s, 2 s, 4 s – backoff wykładniczy, READAI §9), a dopiero potem odrzuca wiadomość, którą RabbitMQ przenosi do DLQ przez dead-letter exchange. Spring Boot 4 ma to wbudowane (`retry.max-retries`), bez spring-retry.
+- **Koszt:** ponawianie blokuje wątek konsumenta na czas odstępów (do ok. 7 s). Kolejka CRITICAL ma 2–4 wątki, więc jedna zepsuta wiadomość nie zatrzymuje pozostałych. Wiadomości, których nie da się odczytać, też są ponawiane (nie odróżniamy ich od chwilowych błędów) – trafiają do DLQ po kilku sekundach, co jest akceptowalne.
+- **DLQ jako „nieobsłużone”:** wiadomość w DLQ ma nagłówek `x-death` z kolejką i powodem; nic jej automatycznie nie ponawia. Przy przypomnieniach to nie problem – monitor i tak wyśle kolejne w następnym cyklu (READAI §9).
+- **Potwierdzenia publikacji paczką:** Outbox czekał do 5 s na potwierdzenie każdego zdarzenia po kolei, trzymając blokady wierszy; przy wolnym brokerze 50 zdarzeń to ponad 4 minuty. Teraz wysyła całą paczkę, a potem czeka na wszystkie potwierdzenia łącznie do 5 s. Niepotwierdzone zostają w Outbox i idą w kolejnym przebiegu (at-least-once – możliwy duplikat, nie utrata).
+- **Zwrot ≠ odrzucenie:** przy `mandatory` broker, który nie ma kolejki dla klucza, zwraca wiadomość, ale i tak wysyła potwierdzenie `ack`. Wcześniej taka wiadomość była oznaczana jako wysłana i znikała. Teraz publisher sprawdza `CorrelationData.getReturned()`.
+- **Do pracy:** test na prawdziwym brokerze – zepsuta wiadomość wstrzyknięta przez API zarządzania RabbitMQ przeszła 3 ponowienia i trafiła do DLQ po ok. 12 s; dobry przykład do rozdziału o niezawodności.
+
 ### 2.21. Tokeny urządzeń i wysyłka FCM (2026-12-12, P1-5)
 
 - **Tabela `user_devices`, token UNIQUE w całej tabeli:** token FCM należy do instalacji aplikacji, a nie do osoby. Gdy na tym samym telefonie zaloguje się inne konto, token przechodzi na nie – inaczej poprzedni użytkownik dostawałby pushe (z identyfikatorami) na cudzy telefon.
