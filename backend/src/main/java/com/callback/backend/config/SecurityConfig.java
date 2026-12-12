@@ -3,7 +3,10 @@ package com.callback.backend.config;
 //import com.callback.backend.infrastructure.web.filter.JwtAuthenticationFilter;
 //import com.callback.backend.infrastructure.web.filter.RateLimitingFilter;
 import com.callback.backend.infrastructure.web.filter.JwtAuthenticationFilter;
+import com.callback.backend.application.auth.RefreshTokenProperties;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -18,8 +21,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(RefreshTokenProperties.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    static final String UNAUTHORIZED_BODY =
+            "{\"message\":\"Brak lub nieważny token dostępu. Odśwież token albo zaloguj się ponownie.\",\"fields\":{}}";
 
     private final JwtAuthenticationFilter jwtAuthFilter;
 
@@ -63,6 +70,14 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // P1-8: brak, wygasły lub zły access token → 401 (wcześniej 403). Aplikacja po 401
+                // odświeża token przez /api/v1/auth/refresh; 403 zostaje dla „zalogowany, ale bez dostępu”.
+                .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setHeader("WWW-Authenticate", "Bearer");
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write(UNAUTHORIZED_BODY);
+                }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         //TODO: delete on prod

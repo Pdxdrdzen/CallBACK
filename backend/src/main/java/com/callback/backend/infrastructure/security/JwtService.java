@@ -29,7 +29,7 @@ public class JwtService {
 
     public JwtService(
             @Value("${application.security.jwt.secret-key:}") String secretKey,
-            @Value("${application.security.jwt.expiration:86400000}") long jwtExpiration) {
+            @Value("${application.security.jwt.expiration:900000}") long jwtExpiration) {
         this.signingKey = buildKey(secretKey);
         this.jwtExpiration = jwtExpiration;
     }
@@ -57,6 +57,11 @@ public class JwtService {
                 .expiration(new Date(now + jwtExpiration))
                 .signWith(signingKey)
                 .compact();
+    }
+
+    /** Ile sekund ważny jest access token (pole {@code expiresIn} w odpowiedzi). */
+    public long expirationSeconds() {
+        return jwtExpiration / 1000;
     }
 
     public String extractEmail(String token) {

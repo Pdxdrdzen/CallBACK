@@ -2,6 +2,7 @@ package com.callback.backend.infrastructure.web.controller;
 
 import com.callback.backend.application.dto.AuthResponse;
 import com.callback.backend.application.dto.LoginRequest;
+import com.callback.backend.application.dto.RefreshTokenRequest;
 import com.callback.backend.application.dto.RegisterRequest;
 import com.callback.backend.application.service.AuthService;
 import jakarta.validation.Valid;
@@ -29,6 +30,19 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
         return ResponseEntity.ok(response);
+    }
+
+    /** Nowa para tokenów za refresh token; stary przestaje działać (P1-8). */
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authService.refresh(request.refreshToken()));
+    }
+
+    /** Wylogowanie urządzenia: refresh token i jego następcy przestają działać. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request.refreshToken());
+        return ResponseEntity.noContent().build();
     }
 
 }
