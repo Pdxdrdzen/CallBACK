@@ -48,6 +48,7 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
 
         // saveAndFlush: naruszenie UNIQUE (ten sam eventId) wychodzi tutaj, a nie dopiero przy commicie.
         IncomingMessageEntity savedMessage = incomingMessageRepository.saveAndFlush(message);
+        context.setSavedMessage(savedMessage);
 
         if (!classified) {
             return;

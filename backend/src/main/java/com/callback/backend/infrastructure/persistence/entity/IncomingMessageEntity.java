@@ -71,6 +71,12 @@ public class IncomingMessageEntity {
     @Column(nullable = false, length = 50)
     private String status;
 
+    /** Przypomnienie, do którego należy zdarzenie (tylko CRITICAL/HIGH). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reminder_id")
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.SET_NULL)
+    private ReminderEntity reminder;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

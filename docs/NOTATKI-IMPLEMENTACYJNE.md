@@ -13,6 +13,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.19. Monitor przypomnień działał w testach, a na PostgreSQL nie (2026-12-12)
+
+- **Objaw:** wszystkie testy (H2) przechodziły, ale po uruchomieniu na PostgreSQL monitor co 2 s logował „Unexpected error occurred in scheduled task” z `TransactionRequiredException: No active transaction` i nie wysłał żadnego przypomnienia.
+- **Przyczyna:** metoda `run()` z `@Scheduled` wywoływała `processDue()` z tej samej klasy. `@Transactional` działa przez proxy Springa, a wywołanie wewnątrz obiektu omija proxy, więc transakcji nie było. Zapytanie z blokadą (`PESSIMISTIC_WRITE`) wymaga transakcji. Testy wywoływały `processDue()` z zewnątrz – przez proxy – więc błędu nie widziały.
+- **Rozwiązanie:** `@Transactional` także na `run()` oraz test, który wywołuje `run()`, czyli tę samą ścieżkę co harmonogram.
+- **Wniosek do pracy:** testy powinny wchodzić do kodu tą samą drogą co produkcja (tu: metoda harmonogramu, a nie metoda pomocnicza). Uruchomienie na prawdziwej bazie i brokerze wykryło błąd, którego 130 testów nie wykryło – argument za testami integracyjnymi (P2-8, Testcontainers).
+
 ### 1.18. Nieistniejący adres API zwracał 500 zamiast 404 (2026-12-12)
 
 - **Objaw:** przy teście P0-8 pomyłka w adresie (`/api/v1/keywords` zamiast `/api/v1/keywords/create`) dała 500 i pełny stos wyjątku w logu jako „Nieobsłużony wyjątek”.
@@ -145,6 +152,20 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.18. Przypomnienia: model i działanie (2026-12-12, P1-2)
+
+- **Przypomnienie na osobę, nie na zdarzenie (READAI §8.4):** tabela `reminders` z kluczem osoby (`person_key`) – numer kontaktu w E.164, a dla nieznanego nadawcy jego numer w E.164 albo surowy napis. Dzięki temu „600 200 300”, „+48600200300” i „0048600200300” to ta sama osoba. Częściowy indeks `UNIQUE (user_id, person_key) WHERE status = 'OPEN'` pilnuje w bazie, że otwarte jest najwyżej jedno; zamknięte zostają jako historia.
+- **Stara tabela `interaction_sla_records` (V1) usunięta:** nigdy nie miała encji ani kodu i zakładała rekord na każde zdarzenie, czyli 6 równoległych serii przypomnień dla 5 SMS-ów i 1 połączenia babci.
+- **Poziom = najwyższy z grupy:** HIGH może wzrosnąć do CRITICAL, ale nie odwrotnie. Termin następnego przypomnienia liczony od ostatniego zdarzenia, bo samo zdarzenie właśnie dało powiadomienie.
+- **Tylko CRITICAL/HIGH dołączają do przypomnienia.** Zwykła wiadomość MEDIUM od tej samej osoby nie zmienia liczników – to świadome uproszczenie.
+- **Krok potoku `ReminderStep` (60) i jedna transakcja na cały potok:** zdarzenie, wpis Outbox i przypomnienie zapisują się razem albo wcale. Wcześniej transakcja obejmowała tylko krok Outbox.
+- **Monitor przez Outbox:** push z przypomnieniem idzie tą samą drogą co pierwsze powiadomienie (Outbox → RabbitMQ → FCM), więc dostaje te same gwarancje (potwierdzenia brokera, DLQ). Stan jest w bazie – przetrwa restart serwera i nie zależy od tego, czy Android (np. MIUI) zamknął aplikację. To główny argument za przypomnieniami po stronie serwera (READAI §5).
+- **Współbieżność:** trzy miejsca zmieniają przypomnienie: nowe zdarzenie, monitor i odpowiedź użytkownika. Wszystkie biorą wiersz z blokadą `PESSIMISTIC_WRITE`, więc zmiany idą po kolei; monitor używa SKIP LOCKED (kilka instancji serwera nie wyśle tego samego przypomnienia dwa razy). `@Version` to dodatkowe zabezpieczenie – konflikt daje 409.
+- **Automatyczne zamykanie tylko połączeniem „po”:** połączenie wcześniejsze niż pierwsze zdarzenie przypomnienia go nie zamyka, bo telefon może zgłosić zdarzenia w innej kolejności, niż się wydarzyły.
+- **Odpowiedź na zamknięte przypomnienie = 200 bez zmian:** użytkownik może kliknąć w stare powiadomienie; błąd byłby mylący.
+- **Czas wstrzykiwany (`Clock`), a monitor przyjmuje „teraz” jako parametr:** testy sprawdzają rytm 5/30 min i limit 12 h bez czekania.
+- **Do pracy:** schemat stanów przypomnienia (OPEN → ACKNOWLEDGED / CALLED_BACK / AUTO_CLOSED / EXPIRED) i diagram sekwencji „zdarzenie → przypomnienie → monitor → Outbox → push”.
 
 ### 2.17. Kody błędów API: własne wyjątki zamiast IllegalArgumentException (2026-12-12, P1-7)
 

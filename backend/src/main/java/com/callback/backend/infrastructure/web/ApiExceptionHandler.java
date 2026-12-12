@@ -6,6 +6,7 @@ import com.callback.backend.common.exception.InvalidFieldException;
 import com.callback.backend.common.exception.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -78,6 +79,13 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex) {
         log.warn("Naruszenie ograniczenia w bazie: {}", ex.getMostSpecificCause().getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiError.of("Taki wpis już istnieje"));
+    }
+
+    /** Dwa równoczesne zapisy tego samego rekordu z wersją (np. przypomnienia); klient może po prostu ponowić. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of("Dane zmieniły się w międzyczasie, spróbuj ponownie"));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

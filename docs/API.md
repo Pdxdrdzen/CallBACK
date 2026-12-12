@@ -211,3 +211,45 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **`status`:** `PROCESSED` – nowe zdarzenie; `DUPLICATE` – to `eventId` było już przyjęte, odpowiedź zawiera wynik z pierwszego przyjęcia, a push nie jest wysyłany drugi raz. Telefon może więc bezpiecznie ponawiać wysyłkę.
 * **Typy:** `SMS` i `MISSED_CALL` dostają priorytet i push. `ANSWERED_CALL` i `OUTGOING_CALL` są tylko zapisywane (posłużą do zamykania przypomnień) – `priority` i `score` mają wartość `null`.
 * **Błędy:** brak `eventId`, `type` lub `occurredAt` → `400` z `fields`; nieznany `type` → `400`; brak lub nieważny token → `403`.
+## 4. Przypomnienia (P1-2, od 2026-12-12)
+
+Zdarzenie CRITICAL albo HIGH otwiera przypomnienie dla osoby; kolejne zdarzenia CRITICAL/HIGH od tej samej osoby dołączają do niego (najwyżej jedno otwarte przypomnienie na osobę, READAI §8.4). Monitor wysyła push z przypomnieniem co 5 min (CRITICAL) albo co 30 min (HIGH); HIGH wygasa po 12 h. Wartości są w konfiguracji `callback.reminders.*`.
+
+### Lista otwartych przypomnień
+* **Endpoint:** `GET /api/v1/reminders`
+* **Response (200):**
+```json
+[
+  {
+    "id": "fc7c513b-0244-4f6b-9894-90994120dae6",
+    "status": "OPEN",
+    "level": "CRITICAL",
+    "contactName": "Babcia",
+    "sender": "+48600100300",
+    "messageCount": 1,
+    "missedCallCount": 1,
+    "firstEventAt": "2026-12-12T10:37:03.757Z",
+    "lastEventAt": "2026-12-12T10:37:03.811Z",
+    "remindersSent": 0,
+    "nextReminderAt": "2026-12-12T10:42:03.827Z",
+    "closedAt": null,
+    "closeReason": null
+  }
+]
+```
+* `contactName` = `null`, gdy nadawca nie jest kontaktem (albo kontakt usunięto) – wtedy aplikacja pokazuje `sender`. Treści SMS-ów tu nie ma.
+* Czas „babcia dzwoniła 35 minut temu” aplikacja liczy z `firstEventAt`.
+
+### Odpowiedź na przypomnienie
+* **Endpoint:** `POST /api/v1/reminders/{id}/answer`
+* **Body:** `{"answer": "YES"}` – `YES` (zareagowałem) i `CALLED_BACK` (oddzwoniłem) zamykają przypomnienie; `NO` jest tylko zapisywane w historii, przypomnienia idą dalej (READAI §8.3).
+* **Response (200):** przypomnienie po zmianie (`status`: `OPEN`, `ACKNOWLEDGED` albo `CALLED_BACK`; `nextReminderAt` = `null` po zamknięciu).
+* Odpowiedź na już zamknięte przypomnienie (np. ze starego powiadomienia) zwraca 200 z jego stanem i niczego nie zmienia.
+* **Błędy:** brak `answer` → 400 z `fields.answer`; nieznana wartość → 400; cudze lub nieistniejące przypomnienie → 404.
+
+### Zamykanie automatyczne
+Zdarzenie `ANSWERED_CALL` od osoby albo `OUTGOING_CALL` do niej (także nieodebrane przez nią) zamyka jej otwarte przypomnienie (`status` = `AUTO_CLOSED`, `closeReason` = typ połączenia). Połączenie sprzed pierwszego zdarzenia przypomnienia go nie zamyka.
+
+### Push z przypomnieniem
+Monitor zapisuje push do Outbox (`event_type` = `REMINDER_DUE`), dalej idzie tą samą drogą co zwykłe powiadomienie. Payload bez nadawcy i treści (READAI §10):
+`{"type": "REMINDER", "reminderId": "...", "recipientUserId": "...", "priority": "CRITICAL", "messageCount": 1, "missedCallCount": 1, "firstEventAt": "...", "reminderNumber": 1}`
