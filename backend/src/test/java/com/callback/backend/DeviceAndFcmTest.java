@@ -177,8 +177,10 @@ class DeviceAndFcmTest {
     }
 
     private Map<String, String> expectedData(String channel) {
+        // Reguła domyślna dla CRITICAL (P1-6): alarm, długa wibracja, omijanie „Nie przeszkadzać”.
         return Map.of("kind", "EVENT", "priority", "CRITICAL", "channelId", channel,
-                "messageId", messageId.toString(), "eventType", "SMS");
+                "messageId", messageId.toString(), "eventType", "SMS",
+                "sound", "ALARM", "vibration", "LONG", "overrideDnd", "true");
     }
 
     private UUID userId(String address) {

@@ -1,6 +1,7 @@
 package com.callback.backend.infrastructure.notification;
 
 import com.callback.backend.application.push.PushPayload;
+import com.callback.backend.application.service.NotificationRuleService;
 import com.callback.backend.domain.model.PriorityLevel;
 import com.callback.backend.infrastructure.persistence.entity.UserDeviceEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserDeviceJpaRepository;
@@ -32,6 +33,7 @@ public class FcmNotificationService {
 
     private final UserDeviceJpaRepository deviceRepository;
     private final FcmGateway gateway;
+    private final NotificationRuleService ruleService;
 
     @Transactional
     public void send(PushPayload payload) {
@@ -41,6 +43,10 @@ public class FcmNotificationService {
             return;
         }
         Map<String, String> data = data(payload);
+        // Reguła użytkownika dla poziomu (P1-6): aplikacja pokazuje powiadomienie z tym dźwiękiem i wibracją.
+        if (payload.priority() != null) {
+            data.putAll(ruleService.ruleFor(payload.recipientUserId(), payload.priority()).toPushData());
+        }
         boolean urgent = urgent(payload.priority());
         RuntimeException temporaryFailure = null;
 

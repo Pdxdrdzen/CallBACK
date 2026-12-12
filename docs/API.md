@@ -280,3 +280,21 @@ Aplikacja rejestruje token FCM po zalogowaniu i przy każdej jego zmianie (`onTo
 * **Wyrejestrowanie:** `DELETE /api/v1/users/me/devices` z `{"token": "..."}` → `204`. Token jest w treści, a nie w adresie, żeby nie trafiał do logów serwera. Nieznany albo cudzy token niczego nie zmienia (też `204`).
 * **Błędy:** pusty token → `400` z `fields.token`.
 * **Po stronie serwera:** brak urządzeń → push pominięty (zdarzenie jest w historii); token odrzucony przez FCM jako nieaktualny → usuwany; chwilowy błąd FCM → wiadomość wraca do ponowienia.
+
+## 7. Reguły powiadomień (P1-6, od 2026-12-12)
+
+Jak powiadamiać o zdarzeniu danego poziomu (READAI §8.1). Wartości trafiają do danych każdego pusha (`sound`, `vibration`, `overrideDnd`), a aplikacja pokazuje powiadomienie zgodnie z nimi.
+
+**Wartości domyślne:**
+
+| Poziom | `sound` | `vibration` | `overrideDnd` |
+|---|---|---|---|
+| CRITICAL | `ALARM` | `LONG` | `true` |
+| HIGH | `LOUD` | `SHORT` | `false` |
+| MEDIUM | `DEFAULT` | `DEFAULT` | `false` |
+| LOW | `SILENT` | `NONE` | `false` |
+
+* **Lista:** `GET /api/v1/notification-rules` → 4 reguły od CRITICAL do LOW: `[{"level": "CRITICAL", "sound": "ALARM", "vibration": "LONG", "overrideDnd": true, "custom": false}, ...]`. `custom` = użytkownik zmienił wartości domyślne.
+* **Zmiana:** `PUT /api/v1/notification-rules/{level}` z `{"sound": "LOUD", "vibration": "SHORT", "overrideDnd": false}` → reguła po zmianie. Wartości: `sound` ∈ `ALARM`, `LOUD`, `DEFAULT`, `SILENT`; `vibration` ∈ `LONG`, `SHORT`, `DEFAULT`, `NONE`.
+* **Przywrócenie domyślnych:** `DELETE /api/v1/notification-rules/{level}` → reguła domyślna (`custom: false`).
+* **Błędy:** brak pola → 400 z `fields`; nieznany poziom albo wartość → 400; `overrideDnd: true` dla MEDIUM lub LOW → 400 z `fields.overrideDnd` (omijanie „Nie przeszkadzać” tylko dla CRITICAL i HIGH).

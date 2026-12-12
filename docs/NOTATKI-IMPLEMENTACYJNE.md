@@ -13,6 +13,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.20. Testy nagle łączyły się z RabbitMQ (2026-12-12)
+
+- **Objaw:** po dodaniu dwóch klas testowych 7 klas, które wcześniej przechodziły, kończyło się błędem startu kontekstu: `Failed to start bean 'internalRabbitListenerEndpointRegistry'` → `ACCESS_REFUSED`. Testy nie powinny w ogóle łączyć się z brokerem (`spring.rabbitmq.listener.simple.auto-startup=false`).
+- **Przyczyna:** Spring Framework 7 wstrzymuje (`stop()`) konteksty testowe z pamięci podręcznej, gdy test przełącza się na inny kontekst, i wznawia je (`start()`) przy ponownym użyciu. `start()` uruchamia wszystkie komponenty cyklu życia – także nasłuchiwacze RabbitMQ z `auto-startup=false`, bo ta flaga dotyczy tylko startu przy tworzeniu kontekstu. Nowe klasy testowe dodały kolejne warianty kontekstu (inne `@MockitoBean`), więc doszło do przełączania. Nasłuchiwacze łączyły się z kontenerem RabbitMQ bez danych logowania (testowy `application.properties` ich nie ma) – stąd odmowa.
+- **Rozwiązanie:** `spring.test.context.cache.pause=never` w `src/test/resources/spring.properties`.
+- **Wniosek do pracy:** zmiana domyślnego zachowania frameworka po aktualizacji (Spring Boot 4 / Framework 7) ujawniła się dopiero przy większej liczbie kontekstów – błąd zależał od kolejności i liczby klas testowych, a nie od zmienionego kodu.
+
 ### 1.19. Monitor przypomnień działał w testach, a na PostgreSQL nie (2026-12-12)
 
 - **Objaw:** wszystkie testy (H2) przechodziły, ale po uruchomieniu na PostgreSQL monitor co 2 s logował „Unexpected error occurred in scheduled task” z `TransactionRequiredException: No active transaction` i nie wysłał żadnego przypomnienia.
@@ -152,6 +159,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.23. Reguły powiadomień per poziom (2026-12-12, P1-6)
+
+- **Reguła dla każdego poziomu, a nie „od poziomu”:** tabela z V1 miała `min_priority` (jedna reguła dla „od HIGH w górę”), a READAI §8.1 opisuje dźwięk, wibrację i DND osobno dla CRITICAL, HIGH, MEDIUM i LOW. Tabela była nieużywana, więc V12 tworzy ją od nowa z `UNIQUE (user_id, level)`.
+- **Wartości domyślne w kodzie, w bazie tylko zmiany:** nowy użytkownik nie potrzebuje 4 wierszy, a zmiana wartości domyślnych (np. po badaniach z użytkownikami) nie wymaga migracji danych. `custom` w odpowiedzi mówi aplikacji, czy pokazać „przywróć domyślne”.
+- **Wartości opisowe (ALARM, LOUD…), a nie pliki dźwięków:** serwer nie wie, jakie dźwięki są na telefonie; konkretny plik i wzorzec wibracji dobiera aplikacja.
+- **Omijanie „Nie przeszkadzać” tylko dla CRITICAL i HIGH** – w serwisie (czytelny błąd 400) i w bazie (CHECK). Zwykła wiadomość budząca w nocy podważyłaby sens priorytetów.
+- **Reguła w danych pusha:** kanały Androida mają dźwięk ustalany przy tworzeniu i użytkownik może go zmienić tylko w ustawieniach systemu, więc aplikacja potrzebuje reguły przy każdym powiadomieniu (np. wybiera wariant kanału). Szczegóły po stronie aplikacji – P1-12.
 
 ### 2.22. Ponawianie, DLQ i potwierdzenia publikacji (2026-12-12, P1-3)
 
