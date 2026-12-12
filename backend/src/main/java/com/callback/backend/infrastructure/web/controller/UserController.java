@@ -1,6 +1,7 @@
 package com.callback.backend.infrastructure.web.controller;
 
 import com.callback.backend.application.dto.UpdateProfileRequest;
+import com.callback.backend.application.dto.UpdateSettingsRequest;
 import com.callback.backend.application.dto.UserProfileResponse;
 import com.callback.backend.application.service.UserProfileService;
 import jakarta.validation.Valid;
@@ -31,5 +32,12 @@ public class UserController {
             @Valid @RequestBody UpdateProfileRequest request,
             Principal principal) {
         return ResponseEntity.ok(userProfileService.updateProfile(principal.getName(), request));
+    }
+
+    @PutMapping("/settings")
+    public ResponseEntity<UserProfileResponse> updateSettings(
+            @Valid @RequestBody UpdateSettingsRequest request,
+            Principal principal) {
+        return ResponseEntity.ok(userProfileService.updateSettings(principal.getName(), request));
     }
 }
