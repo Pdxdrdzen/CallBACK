@@ -1,6 +1,7 @@
 package com.callback.backend.application.service.impl;
 
 import com.callback.backend.application.dto.CreateKeywordRequest;
+import com.callback.backend.common.exception.ConflictException;
 import com.callback.backend.common.exception.InvalidFieldException;
 import com.callback.backend.domain.model.KeywordLevel;
 import com.callback.backend.infrastructure.persistence.entity.KeywordEntity;
@@ -47,7 +48,7 @@ class KeywordServiceImplTest {
         when(keywordRepository.findAllByUserId(user.getId()))
                 .thenReturn(List.of(KeywordEntity.builder().keyword("pomóż").weight(55).build()));
 
-        InvalidFieldException e = assertThrows(InvalidFieldException.class,
+        ConflictException e = assertThrows(ConflictException.class,
                 () -> service.createKeyword("a@b.pl", new CreateKeywordRequest("POMOZ", KeywordLevel.HIGH)));
 
         assertEquals("keyword", e.getField());

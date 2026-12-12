@@ -3,7 +3,9 @@ package com.callback.backend.application.service.impl;
 import com.callback.backend.application.dto.CreateKeywordRequest;
 import com.callback.backend.application.dto.KeywordResponse;
 import com.callback.backend.application.service.KeywordService;
+import com.callback.backend.common.exception.ConflictException;
 import com.callback.backend.common.exception.InvalidFieldException;
+import com.callback.backend.common.exception.NotFoundException;
 import com.callback.backend.common.text.KeywordMatcher;
 import com.callback.backend.domain.model.KeywordLevel;
 import com.callback.backend.infrastructure.persistence.entity.KeywordEntity;
@@ -32,7 +34,7 @@ public class KeywordServiceImpl implements KeywordService {
     @Transactional
     public KeywordResponse createKeyword(String userEmail, CreateKeywordRequest request) {
         UserEntity user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException(NO_USER));
+                .orElseThrow(() -> new NotFoundException(NO_USER));
 
         String normalizedWord = request.keyword().trim().toLowerCase(POLISH);
         List<String> words = KeywordMatcher.words(normalizedWord);
@@ -44,7 +46,7 @@ public class KeywordServiceImpl implements KeywordService {
         boolean duplicate = keywordRepository.findAllByUserId(user.getId()).stream()
                 .anyMatch(existing -> KeywordMatcher.words(existing.getKeyword()).equals(words));
         if (duplicate) {
-            throw new InvalidFieldException("keyword", "To słowo kluczowe już istnieje.");
+            throw new ConflictException("keyword", "To słowo kluczowe już istnieje.");
         }
 
         KeywordEntity keyword = KeywordEntity.builder()
@@ -60,10 +62,10 @@ public class KeywordServiceImpl implements KeywordService {
     @Transactional
     public void deleteKeyword(String userEmail, UUID keywordId) {
         UserEntity user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException(NO_USER));
+                .orElseThrow(() -> new NotFoundException(NO_USER));
 
         KeywordEntity keyword = keywordRepository.findByIdAndUserId(keywordId, user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono słowa lub brak uprawnień"));
+                .orElseThrow(() -> new NotFoundException("Nie znaleziono słowa kluczowego"));
 
         keywordRepository.delete(keyword);
     }
@@ -71,7 +73,7 @@ public class KeywordServiceImpl implements KeywordService {
     @Override
     public List<KeywordResponse> getKeywords(String userEmail) {
         UserEntity user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException(NO_USER));
+                .orElseThrow(() -> new NotFoundException(NO_USER));
 
         return keywordRepository.findAllByUserId(user.getId()).stream()
                 .map(this::mapToResponse)

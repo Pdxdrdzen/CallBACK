@@ -146,6 +146,20 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.17. Kody błędów API: własne wyjątki zamiast IllegalArgumentException (2026-12-12, P1-7)
+
+- **Problem:** serwisy rzucały `IllegalArgumentException` przy braku rekordu, duplikacie i złym logowaniu, więc wszystko dawało 400. Klient nie mógł odróżnić „popraw dane” od „tego już nie ma” czy „to już istnieje”.
+- **Decyzja:** trzy wyjątki w `common.exception`, niezależne od Springa (warstwa aplikacji nie zna HTTP), a zamiana na kody tylko w `ApiExceptionHandler`:
+  - `NotFoundException` → 404,
+  - `ConflictException(field, message)` → 409 z `fields`, żeby aplikacja pokazała błąd pod polem formularza (tak jak 400),
+  - `InvalidCredentialsException` → 401.
+- **Cudzy rekord = 404, nie 403:** usunięcie kontaktu innego użytkownika daje ten sam kod i komunikat co nieistniejący identyfikator. 403 zdradzałoby, że rekord istnieje (ochrona przed IDOR, OWASP API1). Dlatego komunikat „Nie znaleziono kontaktu lub brak uprawnień” został skrócony do „Nie znaleziono kontaktu”.
+- **Logowanie = 401 z jednym komunikatem** dla złego e-maila i złego hasła – nie da się sprawdzić, czy konto istnieje (enumeracja kont).
+- **UNIQUE w bazie → 409:** sprawdzenie duplikatu w serwisie nie chroni przed dwoma równoczesnymi zapisami; drugi zatrzymuje ograniczenie UNIQUE (V5/V6) i `DataIntegrityViolationException`. Wcześniej to dawało 500.
+- **Duplikat numeru zmienił kod z 400 na 409**, a słowo bez liter dalej daje 400 – to różne sytuacje: dane są poprawne, ale kolidują z istniejącymi, vs dane są złe.
+- **Aplikacja mobilna:** `api.js` pokazuje `message` i `fields` dla każdego kodu błędu, więc nie wymagała zmian.
+- **Do pracy:** tabela kodów z API.md nadaje się do rozdziału o API; uzasadnienie 404 zamiast 403 – do części o bezpieczeństwie.
+
 ### 2.16. Słowa kluczowe od nieznanych numerów i testy scenariuszy (2026-12-12, P0-7)
 
 - **Decyzja (READAI §7.2):** dla numeru spoza kontaktów słowa kluczowe domyślnie nie działają. Powód: spam i wyłudzenia często zawierają słowa typu „pilne”, a nieznany nadawca nie ma żadnej wiarygodności. Użytkownik, który woli czułość niż spokój, może to włączyć.

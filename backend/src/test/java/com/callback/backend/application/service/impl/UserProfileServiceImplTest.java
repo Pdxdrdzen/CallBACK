@@ -1,5 +1,6 @@
 package com.callback.backend.application.service.impl;
 
+import com.callback.backend.common.exception.NotFoundException;
 import com.callback.backend.application.dto.UpdateProfileRequest;
 import com.callback.backend.application.dto.UserProfileResponse;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
@@ -54,6 +55,6 @@ class UserProfileServiceImplTest {
     void unknownUserIsRejected() {
         when(repository.findByEmail("x@y.pl")).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.getProfile("x@y.pl"));
+        assertThrows(NotFoundException.class, () -> service.getProfile("x@y.pl"));
     }
 }
