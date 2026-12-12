@@ -13,6 +13,58 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.20. Testy nagle łączyły się z RabbitMQ (2026-12-12)
+
+- **Objaw:** po dodaniu dwóch klas testowych 7 klas, które wcześniej przechodziły, kończyło się błędem startu kontekstu: `Failed to start bean 'internalRabbitListenerEndpointRegistry'` → `ACCESS_REFUSED`. Testy nie powinny w ogóle łączyć się z brokerem (`spring.rabbitmq.listener.simple.auto-startup=false`).
+- **Przyczyna:** Spring Framework 7 wstrzymuje (`stop()`) konteksty testowe z pamięci podręcznej, gdy test przełącza się na inny kontekst, i wznawia je (`start()`) przy ponownym użyciu. `start()` uruchamia wszystkie komponenty cyklu życia – także nasłuchiwacze RabbitMQ z `auto-startup=false`, bo ta flaga dotyczy tylko startu przy tworzeniu kontekstu. Nowe klasy testowe dodały kolejne warianty kontekstu (inne `@MockitoBean`), więc doszło do przełączania. Nasłuchiwacze łączyły się z kontenerem RabbitMQ bez danych logowania (testowy `application.properties` ich nie ma) – stąd odmowa.
+- **Rozwiązanie:** `spring.test.context.cache.pause=never` w `src/test/resources/spring.properties`.
+- **Wniosek do pracy:** zmiana domyślnego zachowania frameworka po aktualizacji (Spring Boot 4 / Framework 7) ujawniła się dopiero przy większej liczbie kontekstów – błąd zależał od kolejności i liczby klas testowych, a nie od zmienionego kodu.
+
+### 1.19. Monitor przypomnień działał w testach, a na PostgreSQL nie (2026-12-12)
+
+- **Objaw:** wszystkie testy (H2) przechodziły, ale po uruchomieniu na PostgreSQL monitor co 2 s logował „Unexpected error occurred in scheduled task” z `TransactionRequiredException: No active transaction` i nie wysłał żadnego przypomnienia.
+- **Przyczyna:** metoda `run()` z `@Scheduled` wywoływała `processDue()` z tej samej klasy. `@Transactional` działa przez proxy Springa, a wywołanie wewnątrz obiektu omija proxy, więc transakcji nie było. Zapytanie z blokadą (`PESSIMISTIC_WRITE`) wymaga transakcji. Testy wywoływały `processDue()` z zewnątrz – przez proxy – więc błędu nie widziały.
+- **Rozwiązanie:** `@Transactional` także na `run()` oraz test, który wywołuje `run()`, czyli tę samą ścieżkę co harmonogram.
+- **Wniosek do pracy:** testy powinny wchodzić do kodu tą samą drogą co produkcja (tu: metoda harmonogramu, a nie metoda pomocnicza). Uruchomienie na prawdziwej bazie i brokerze wykryło błąd, którego 130 testów nie wykryło – argument za testami integracyjnymi (P2-8, Testcontainers).
+
+### 1.18. Nieistniejący adres API zwracał 500 zamiast 404 (2026-12-12)
+
+- **Objaw:** przy teście P0-8 pomyłka w adresie (`/api/v1/keywords` zamiast `/api/v1/keywords/create`) dała 500 i pełny stos wyjątku w logu jako „Nieobsłużony wyjątek”.
+- **Przyczyna:** w Spring Framework 6.1+ brak pasującego kontrolera kończy się wyjątkiem `NoResourceFoundException` (handler zasobów statycznych nie znajduje pliku). `@RestControllerAdvice` miał ogólną metodę `@ExceptionHandler(Exception.class)`, więc przechwytywał go przed domyślną obsługą Springa, która dałaby 404. To samo dotyczyło złej metody HTTP (405) i złego typu treści (415).
+- **Rozwiązanie:** osobne metody dla `NoResourceFoundException` → 404, `HttpRequestMethodNotSupportedException` → 405 z nagłówkiem `Allow` i `HttpMediaTypeNotSupportedException` → 415, wszystkie w formacie `{message, fields}`.
+- **Wniosek do pracy:** ogólny handler `Exception` jest przydatny jako siatka bezpieczeństwa (klient nie widzi szczegółów błędu), ale przejmuje też wyjątki, które framework sam zamienia na właściwe kody – trzeba je obsłużyć jawnie. Błędne 500 zaśmieca też logi i utrudnia wykrywanie prawdziwych awarii.
+
+### 1.17. `localhost:5672` trafiał do innego RabbitMQ niż kontener (2026-12-12)
+
+- **Objaw:** aplikacja nie startowała – `ACCESS_REFUSED` dla `callback_user`, choć w kontenerze `rabbitmqctl authenticate_user` działał, a w logu brokera nie było żadnej odmowy.
+- **Przyczyna:** na Windowsie była zainstalowana i uruchamiana automatycznie usługa „RabbitMQ”. Po restarcie komputera zajęła `0.0.0.0:5672` (IPv4) przed Dockerem, który dostał port tylko na IPv6. Java łączy się z `localhost` po IPv4, więc trafiała do lokalnej usługi bez użytkownika `callback_user`. Brak wpisów w logu kontenera był wskazówką, że połączenie w ogóle do niego nie dociera.
+- **Diagnoza:** `Get-NetTCPConnection -LocalPort 5672 -State Listen` pokazał dwa procesy: `erl` (usługa) i `com.docker.backend`.
+- **Rozwiązanie:** zatrzymanie lokalnej usługi. Zostaje w trybie automatycznym, więc po restarcie problem może wrócić – wtedy `Set-Service RabbitMQ -StartupType Manual` (wymaga administratora).
+- **Wniosek do pracy:** port w `docker-compose.yml` jest wystawiony na wszystkich interfejsach; kolizja z lokalnie zainstalowanym brokerem to typowa pułapka środowiska deweloperskiego, warta wzmianki w instrukcji uruchomienia.
+
+### 1.16. RabbitMQ po przejściu na Spring Boot 4: Jackson 3, zaufane pakiety i pętla ponowień (2026-12-09)
+
+- **Problem 1 – kompilacja:** kod RabbitMQ powstał na Boot 3.3.5 i używał `com.fasterxml.jackson.databind.JsonNode/ObjectMapper` oraz `Jackson2JsonMessageConverter`. Spring Boot 4 dostarcza **Jacksona 3**, który zmienił pakiet na `tools.jackson.databind`; w Spring AMQP 4 konwerter nazywa się `JacksonJsonMessageConverter`. (Adnotacje `com.fasterxml.jackson.annotation` zostały w starym pakiecie.)
+- **Problem 2 – test `contextLoads`:** testowe `application.properties` całkowicie zastępuje główne, więc nie ma w nim danych RabbitMQ i listener logował się jako `guest` (odmowa). Rozwiązanie: w testach `spring.rabbitmq.listener.simple.auto-startup=false` – testy nie wymagają działającego brokera.
+- **Problem 3 – konsument nie czytał wiadomości:** konwerter zapisuje klasę Javy w nagłówku `__TypeId__` (`ObjectNode`), a po stronie odbiorcy ufa tylko `java.util` i `java.lang`. Rozwiązanie: `setAlwaysConvertToInferredType(true)` – typ bierzemy z parametru metody `@RabbitListener` (`JsonNode`), nie z nagłówka. To też bezpieczniejsze: nadawca nie decyduje, jaką klasę zdeserializujemy.
+- **Problem 4 – pętla ponowień:** Spring domyślnie odkłada odrzuconą wiadomość z powrotem do kolejki, więc „zatruta” wiadomość krążyła bez końca (813 prób w kilka sekund, obciążenie CPU), a skonfigurowane DLX/DLQ nie były używane. Rozwiązanie: `spring.rabbitmq.listener.simple.default-requeue-rejected=false` – wiadomość z błędem trafia do `callback.queue.dlq`.
+- **Weryfikacja:** test end-to-end na tymczasowej bazie: rejestracja → kontakt CRITICAL `+48 600 100 300` → SMS z „600100300” → 80 pkt, CRITICAL → Outbox → kolejka `callback.queue.critical` → konsument → `FcmNotificationService` (dry-run). Zero błędów listenera, kolejki puste.
+- **Wniosek do pracy:** ten sam wzorzec co §1.15 – kod poprawny na swoim branchu (Boot 3) przestaje się kompilować po scaleniu z `main` (Boot 4). Testy jednostkowe nie wykryłyby problemów 3 i 4 – wyszły dopiero w teście z prawdziwym brokerem.
+
+### 1.15. Po scaleniu dwóch poprawnych branchy `main` się nie kompiluje (2026-12-09)
+
+- **Problem:** branch z potokiem i branch P0-5 osobno budowały się i przechodziły testy, ale po scaleniu obu `main` kończył się błędem `Could not find org.springframework.boot:spring-boot-starter-flyway`.
+- **Przyczyna:** przy przenoszeniu brancha z potokiem na aktualny `main` w `build.gradle` zmieniono Spring Boot z 4.1.1 na 3.3.5 (i startery na wersje z Boot 3). P0-5 dodał starter Flyway, który istnieje dopiero w Boot 4 (§1.14). Git nie zgłosił konfliktu, bo zmiany dotyczyły różnych linii – konflikt był w znaczeniu, nie w tekście.
+- **Rozwiązanie:** powrót do Boot 4.1.1, na którym powstała reszta projektu; kod potoku nie wymagał zmian. Obie możliwości (Boot 3.3.5 + `flyway-core` i Boot 4.1.1 + starter) sprawdzone na kopii `main` – obie przechodziły testy, wybór był decyzją projektową.
+- **Wniosek do pracy:** zielone testy na każdym branchu nie gwarantują zielonego `main`. Argument za CI uruchamianym na wyniku scalenia (np. GitHub Actions na PR), a nie tylko lokalnie na branchu.
+
+### 1.14. Flyway w Spring Boot 4 nie uruchamiał migracji (2026-12-09)
+
+- **Problem:** pierwsze uruchomienie aplikacji na pustej bazie PostgreSQL kończyło się `Schema validation: missing table [contacts]`. W logu nie było ani jednej linii Flyway. Wspólna baza deweloperska była na V1 tylko dlatego, że ktoś uruchomił kiedyś ręcznie `gradlew flywayMigrate`.
+- **Przyczyna:** w Spring Boot 4 automatyczna konfiguracja Flyway została przeniesiona z `spring-boot-autoconfigure` do osobnego modułu `spring-boot-flyway`. Sama zależność `org.flywaydb:flyway-core` (wystarczająca w Boot 3) już nie uruchamia migracji przy starcie. Testy tego nie wykryły, bo działają na H2 z `ddl-auto=create-drop` i wyłączonym Flyway.
+- **Rozwiązanie:** `implementation 'org.springframework.boot:spring-boot-starter-flyway'` zamiast `flyway-core`. Po zmianie migracje V1–V6 przeszły na PostgreSQL 15.
+- **Wniosek do pracy:** testy na H2 nie sprawdzają migracji ani zgodności schematu z encjami. Argument za P2-8 (Testcontainers z prawdziwym PostgreSQL).
+
 ### 1.13. Build natywny: ścieżka dłuższa niż 260 znaków (2026-12-07)
 
 - **Problem:** po dodaniu `react-native-safe-area-context` build pada w `buildCMakeDebug[arm64-v8a]`: ninja zgłasza „Filename longer than 260 characters” dla plików wygenerowanych przez codegen.
@@ -106,11 +158,184 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
+- **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.28. Nagłówki bezpieczeństwa i `/error` (2026-12-12, P2-5)
+
+- **Po co nagłówki w API dla aplikacji mobilnej:** telefon ich nie potrzebuje, ale API jest dostępne też z przeglądarki (np. ktoś otworzy adres). `nosniff` blokuje interpretację JSON jako skryptu, `X-Frame-Options`/`frame-ancestors` – osadzanie w ramce (clickjacking), CSP `default-src 'none'` – ładowanie czegokolwiek, `Referrer-Policy` – wyciek adresu z parametrami. To tani zestaw z rekomendacji OWASP dla REST API.
+- **HSTS tylko po HTTPS:** Spring Security wysyła go tylko na bezpiecznym połączeniu (RFC 6797 zabrania go po HTTP), więc lokalnie go nie widać; zadziała po wdrożeniu za TLS.
+- **`/error`:** `permitAll` dla `/error` pozwalał każdemu wywołać stronę błędu bez tokenu (np. sondować serwer). Potrzebne jest tylko wewnętrzne przekierowanie kontenera na stronę błędu po wyjątku – dlatego dozwolony jest typ dyspozycji `ERROR`, a nie adres. Bez tego zalogowany użytkownik dostałby przy awarii 401 zamiast właściwego błędu (w trybie bezstanowym kontekst bezpieczeństwa nie przechodzi na przekierowanie).
+
+### 2.27. Filtr JWT sprawdza konto, `userId` w tokenie (2026-12-12, P2-3)
+
+- **Problem:** filtr ufał samemu podpisowi – token usuniętego (albo zablokowanego w przyszłości) konta działał do wygaśnięcia, a przy starym 24-godzinnym tokenie to była cała doba.
+- **Rozwiązanie:** filtr przy każdym żądaniu sprawdza, czy użytkownik istnieje. Żeby to było tanie, subject tokenu to id (klucz główny), a zapytanie zwraca od razu `UserPrincipal` (projekcja JPQL `select new …`, bez ładowania encji). Koszt: jedno zapytanie po indeksie PK na żądanie – pomijalne wobec reszty obsługi żądania.
+- **Kompromis bezstanowego JWT, który zostaje:** zmiana danych konta (np. rola) działa od razu, bo principal jest z bazy, a nie z tokenu; ale tokenu nie da się odwołać inaczej niż usuwając konto – do tego służy krótki czas życia (P1-8).
+- **Zgodność:** `Principal.getName()` zwraca e-mail (z bazy, nie z tokenu), więc serwisy szukające użytkownika po e-mailu działają bez zmian. Przejście serwisów na `userId` z `UserPrincipal` to osobna, mechaniczna zmiana – odłożona (P3).
+- **Stare tokeny** (subject = e-mail) są odrzucane: przy 15-minutowym tokenie i refresh tokenach aplikacja po prostu odświeży token.
+
+### 2.26. Logowanie w stałym czasie i e-maile małymi literami (2026-12-12, P2-2, P2-4)
+
+- **Atak czasowy:** komunikat błędu był ten sam dla złego hasła i nieznanego e-maila (P1-7), ale czas nie – BCrypt (koszt 12) liczył się tylko dla istniejącego konta, więc nieznany e-mail dostawał odpowiedź ok. 0,25 s szybciej. Po czasie dało się ustalić, które adresy mają konto (enumeracja kont). Teraz nieznany e-mail jest porównywany z hashem-atrapą liczonym przy starcie tym samym koderem (ten sam koszt). Test mierzy oba czasy; dokładny pomiar do pracy można zrobić na PostgreSQL.
+- **Co zostaje:** rejestracja nadal mówi wprost „adres zajęty” (409) – bez tego użytkownik nie wiedziałby, czemu nie może założyć konta. Przy limicie prób (P2-1) masowe sprawdzanie tą drogą jest powolne.
+- **E-maile:** „Jan@x.pl” i „jan@x.pl” były dwoma kontami, a logowanie zależało od wielkości liter (np. autokorekta telefonu zmienia pierwszą literę na wielką). Normalizacja w jednym miejscu (`Emails.normalize`) przy wejściu – w bazie jedna postać, więc zwykły indeks UNIQUE wystarczy.
+- **Migracja ostrożna:** V14 nie łączy kont – gdyby istniały „Jan@x.pl” i „jan@x.pl”, oba zostają bez zmian (połączenie danych wymaga decyzji człowieka). Konto z wielkimi literami nie zaloguje się wtedy, dopóki adres nie zostanie poprawiony ręcznie.
+
+### 2.25. Limit prób (2026-12-12, P2-1)
+
+- **Algorytm:** kubełek tokenów (Bucket4j) – pozwala na krótki wybuch (np. kilka SMS-ów naraz z grupy) i równomiernie odnawia limit, zamiast resetować go co pełną minutę (okno stałe przepuszcza podwójną liczbę żądań na granicy okien).
+- **Klucz:** logowanie, rejestracja i odświeżenie – adres IP (użytkownik nie jest jeszcze znany); zdarzenia – zalogowany użytkownik, bo kilka telefonów za jednym NAT-em (np. sieć komórkowa) ma ten sam adres.
+- **Wartości:** logowanie 10/min spowalnia zgadywanie haseł ok. 100 razy w porównaniu z samym BCrypt (koszt 12, ok. 0,25 s); zdarzenia 120/min to zapas na zwykłe użycie telefonu, ale zatrzymuje zapętloną aplikację.
+- **Pamięć w procesie, nie Redis:** jedna instancja serwera wystarczy na potrzeby pracy; przy kilku instancjach każda liczyłaby osobno (limit × liczba instancji). Bucket4j ma gotowe backendy (Redis, JDBC) – zmiana bez przepisywania filtra.
+- **Ograniczenie:** limit logowania jest na IP, nie na konto – atak rozproszony z wielu adresów na jedno konto nie jest zatrzymany. Dodatkowy limit na e-mail wymagałby czytania treści żądania w filtrze; odłożone.
+- **Pułapka:** filtr jako `@Component` Spring Boot rejestruje też w kontenerze servletów, przed Spring Security – nie znałby użytkownika, a `OncePerRequestFilter` pominąłby drugie wywołanie w łańcuchu Security. Dlatego filtr tworzy `SecurityConfig`.
+
+### 2.24. Refresh tokeny z rotacją (2026-12-12, P1-8)
+
+- **Dlaczego:** telefon wysyła zdarzenia w tle przez całą dobę. Access token ważny 24 h oznaczał albo przerwę w działaniu co dobę, albo trzymanie hasła w aplikacji. Długi access token jest też groźny – JWT nie da się odwołać przed wygaśnięciem.
+- **Krótki JWT + długi refresh token:** access token (JWT, bez stanu na serwerze) żyje 15 min; refresh token (30 dni) jest w bazie, więc można go odwołać. To standard OAuth 2.0 (RFC 6749 §1.5, rotacja wg OAuth 2.0 Security BCP).
+- **Refresh token losowy, nie JWT:** 256 bitów z `SecureRandom`, w bazie tylko skrót SHA-256 (jak hasło, ale bez soli i BCrypt – token ma pełną entropię, więc słownik nie pomoże, a SHA-256 jest szybki przy każdym odświeżeniu).
+- **Rotacja i wykrywanie kradzieży:** każde odświeżenie zużywa token. Tokeny z jednego logowania tworzą rodzinę; użycie zużytego tokenu znaczy, że istnieją dwie kopie – serwer nie wie, która jest prawdziwa, więc unieważnia całą rodzinę. Unieważnienie musi przetrwać wyjątek 401, stąd `noRollbackFor` i brak zewnętrznej transakcji w `AuthServiceImpl.refresh` (inaczej rollback cofnąłby unieważnienie – pułapka podobna do §1.19).
+- **Wyścig:** wiersz tokenu jest blokowany (`PESSIMISTIC_WRITE`), więc dwa równoczesne odświeżenia tym samym tokenem nie dadzą dwóch par – drugie zobaczy zużyty token i unieważni rodzinę. Koszt: aplikacja nie może odświeżać równolegle (np. dwa żądania naraz po 401) – musi mieć jedno odświeżenie naraz (do zrobienia w P1-9).
+- **401 zamiast 403:** wcześniej brak tokenu dawał 403 (domyślne zachowanie Spring Security bez formularza logowania). 401 jest właściwy dla „nie wiem, kim jesteś” i jest sygnałem dla aplikacji, żeby odświeżyła token.
+- **Wylogowanie** unieważnia rodzinę (to urządzenie), nie wszystkie sesje użytkownika. Access token działa do wygaśnięcia (do 15 min) – świadomy kompromis bezstanowego JWT.
+
+### 2.23. Reguły powiadomień per poziom (2026-12-12, P1-6)
+
+- **Reguła dla każdego poziomu, a nie „od poziomu”:** tabela z V1 miała `min_priority` (jedna reguła dla „od HIGH w górę”), a READAI §8.1 opisuje dźwięk, wibrację i DND osobno dla CRITICAL, HIGH, MEDIUM i LOW. Tabela była nieużywana, więc V12 tworzy ją od nowa z `UNIQUE (user_id, level)`.
+- **Wartości domyślne w kodzie, w bazie tylko zmiany:** nowy użytkownik nie potrzebuje 4 wierszy, a zmiana wartości domyślnych (np. po badaniach z użytkownikami) nie wymaga migracji danych. `custom` w odpowiedzi mówi aplikacji, czy pokazać „przywróć domyślne”.
+- **Wartości opisowe (ALARM, LOUD…), a nie pliki dźwięków:** serwer nie wie, jakie dźwięki są na telefonie; konkretny plik i wzorzec wibracji dobiera aplikacja.
+- **Omijanie „Nie przeszkadzać” tylko dla CRITICAL i HIGH** – w serwisie (czytelny błąd 400) i w bazie (CHECK). Zwykła wiadomość budząca w nocy podważyłaby sens priorytetów.
+- **Reguła w danych pusha:** kanały Androida mają dźwięk ustalany przy tworzeniu i użytkownik może go zmienić tylko w ustawieniach systemu, więc aplikacja potrzebuje reguły przy każdym powiadomieniu (np. wybiera wariant kanału). Szczegóły po stronie aplikacji – P1-12.
+
+### 2.22. Ponawianie, DLQ i potwierdzenia publikacji (2026-12-12, P1-3)
+
+- **Ponawianie w konsumencie, a nie przez ponowne wstawienie do kolejki:** `default-requeue-rejected=false` (od 2026-12-07) zatrzymało nieskończoną pętlę, ale każdy błąd od razu kończył się w DLQ – także chwilowy błąd FCM. Teraz konsument ponawia 3 razy z rosnącym odstępem (1 s, 2 s, 4 s – backoff wykładniczy, READAI §9), a dopiero potem odrzuca wiadomość, którą RabbitMQ przenosi do DLQ przez dead-letter exchange. Spring Boot 4 ma to wbudowane (`retry.max-retries`), bez spring-retry.
+- **Koszt:** ponawianie blokuje wątek konsumenta na czas odstępów (do ok. 7 s). Kolejka CRITICAL ma 2–4 wątki, więc jedna zepsuta wiadomość nie zatrzymuje pozostałych. Wiadomości, których nie da się odczytać, też są ponawiane (nie odróżniamy ich od chwilowych błędów) – trafiają do DLQ po kilku sekundach, co jest akceptowalne.
+- **DLQ jako „nieobsłużone”:** wiadomość w DLQ ma nagłówek `x-death` z kolejką i powodem; nic jej automatycznie nie ponawia. Przy przypomnieniach to nie problem – monitor i tak wyśle kolejne w następnym cyklu (READAI §9).
+- **Potwierdzenia publikacji paczką:** Outbox czekał do 5 s na potwierdzenie każdego zdarzenia po kolei, trzymając blokady wierszy; przy wolnym brokerze 50 zdarzeń to ponad 4 minuty. Teraz wysyła całą paczkę, a potem czeka na wszystkie potwierdzenia łącznie do 5 s. Niepotwierdzone zostają w Outbox i idą w kolejnym przebiegu (at-least-once – możliwy duplikat, nie utrata).
+- **Zwrot ≠ odrzucenie:** przy `mandatory` broker, który nie ma kolejki dla klucza, zwraca wiadomość, ale i tak wysyła potwierdzenie `ack`. Wcześniej taka wiadomość była oznaczana jako wysłana i znikała. Teraz publisher sprawdza `CorrelationData.getReturned()`.
+- **Do pracy:** test na prawdziwym brokerze – zepsuta wiadomość wstrzyknięta przez API zarządzania RabbitMQ przeszła 3 ponowienia i trafiła do DLQ po ok. 12 s; dobry przykład do rozdziału o niezawodności.
+
+### 2.21. Tokeny urządzeń i wysyłka FCM (2026-12-12, P1-5)
+
+- **Tabela `user_devices`, token UNIQUE w całej tabeli:** token FCM należy do instalacji aplikacji, a nie do osoby. Gdy na tym samym telefonie zaloguje się inne konto, token przechodzi na nie – inaczej poprzedni użytkownik dostawałby pushe (z identyfikatorami) na cudzy telefon.
+- **Kilka urządzeń na użytkownika:** push idzie na wszystkie (telefon i np. tablet).
+- **Token w treści DELETE, a nie w adresie:** adresy żądań trafiają do logów serwerów i proxy, a token pozwala wysyłać pushe na dany telefon.
+- **`FcmGateway` – cienka warstwa nad Firebase:** zwraca SENT / DRY_RUN / INVALID_TOKEN albo rzuca `FcmTemporaryException`. Logika (które tokeny usuwać, kiedy ponawiać) jest w `FcmNotificationService` i da się ją przetestować bez prawdziwego FCM (w testach `FcmGateway` jest zastąpiony).
+- **Rozróżnienie błędów:** nieaktualny token (aplikacja odinstalowana – kody UNREGISTERED, INVALID_ARGUMENT, SENDER_ID_MISMATCH) jest usuwany od razu, bo ponawianie nic nie da. Chwilowy błąd (sieć, limit, niedostępność FCM) jest rzucany dalej, żeby kolejka ponowiła wiadomość (P1-3) – ale dopiero po próbie wysłania na pozostałe urządzenia, żeby awaria jednego nie blokowała drugiego.
+- **Koszt ponowienia:** wiadomość ponowiona po chwilowym błędzie trafi drugi raz na urządzenia, na które już dotarła. Duplikat pusha jest mniej szkodliwy niż jego brak; aplikacja może je rozpoznać po `messageId` / `reminderId`.
+- **Kanał w danych (`channelId`):** przy wiadomości z samymi danymi kanał wybiera aplikacja przy wyświetlaniu, więc serwer go podpowiada. Ustawienia kanałów (dźwięk, wibracja, DND) – P1-6 i P1-12.
+- **Bez prawdziwego klucza Firebase** (`firebase-service-account.json`) wysyłka działa w trybie symulacji z wpisem w logu – pełna ścieżka do sprawdzenia z telefonem.
+
+### 2.20. Push bez treści: jeden PushPayload (2026-12-12, P1-4, P2-7)
+
+- **Problem:** payload był sklejany przez `String.format` (podatne na błędy przy cudzysłowach), przypomnienie miało inny kształt niż zdarzenie, a konsument szukał pól `sender` i `content`, których od P0-6 nie ma – stąd zawsze „Nieznany”. Do tego log `FCM DRY-RUN` wypisywał treść SMS-a.
+- **Decyzja:** rekord `PushPayload` z polem `kind` (EVENT / REMINDER) i `@JsonInclude(NON_NULL)`. Ten sam typ zapisuje Outbox i czyta konsument, więc format jest w jednym miejscu.
+- **Prywatność jako właściwość danych, a nie dyscyplina w logach:** skoro w payloadzie nie ma nadawcy ani treści, to nie trafią do brokera, do Google (FCM) ani do logów – niezależnie od tego, kto i gdzie coś zaloguje. `toLogString()` daje opis z samymi identyfikatorami. Test przechwytuje wyjście aplikacji i sprawdza, że treść i numer się w nim nie pojawiają.
+- **FCM: wiadomość z samymi danymi (`data`), bez `notification`:** tytuł „Wiadomość od: Babcia” i treść SMS-a w `notification` szłyby przez serwery Google. Aplikacja dostaje identyfikator i poziom, pobiera szczegóły z API i sama buduje tekst (READAI §8.2). Priorytet FCM „high” dla CRITICAL/HIGH, bo tylko on budzi telefon w trybie Doze.
+- **Koszt:** bez internetu aplikacja nie pokaże nadawcy z pusha – ale bez internetu push i tak nie dotrze; ten przypadek pokrywa lokalny alarm (READAI §8.6).
+
+### 2.19. SMS-y operatora o nieodebranym połączeniu (2026-12-12, P1-14)
+
+- **Problem (SPIKE, notatki §1.2):** po nieodebranym połączeniu operator wysłał 2 SMS-y „Numer … dzwonil do Ciebie … ale nie nagral wiadomosci” z numerem dzwoniącego jako nadawcą. Dla serwera to były zwykłe SMS-y od babci, więc jedno połączenie dawało 3 zdarzenia CRITICAL, 3 pushe i liczniki „2 wiadomości i 1 połączenie”.
+- **Rozpoznawanie – dwa warunki naraz:** zwrot operatora (po normalizacji jak przy słowach kluczowych, więc „dzwonił”/„dzwonil” to to samo) **i** numer nadawcy w treści. Sam zwrot nie wystarcza: babcia może napisać „dzwoniłam do ciebie, POMOCY” i wtedy straciłaby słowa kluczowe. Operator podaje numer dzwoniącego, a bliska osoba zwykle nie wpisuje własnego numeru. Sprawdzamy numer krajowy (bez +48), bo tak zapisuje go operator.
+- **SMS operatora = nieodebrane połączenie, bez słów kluczowych:** treść to szablon operatora, a nie słowa nadawcy. Gdy telefon był wyłączony albo poza zasięgiem, SMS operatora jest jedynym śladem połączenia – dlatego bez zapisanego połączenia sam liczy się jako nieodebrane (licznik połączeń w przypomnieniu, a nie wiadomości).
+- **Łączenie „pierwszy wygrywa”, w obu kierunkach:** telefon może zgłosić SMS przed połączeniem (połączenie zgłaszane jest po rozłączeniu i odczycie rejestru). Pierwsze przyjęte zdarzenie reprezentuje połączenie, a kolejne w oknie ±2 min od tego samego numeru dostają `MERGED`: są w historii, ale bez priorytetu, pusha i przypomnienia. Odpowiedź dla telefonu zawiera priorytet zdarzenia, do którego dołączono, bo telefon potrzebuje potwierdzenia priorytetu do lokalnego alarmu (READAI §8.6).
+- **Dwa prawdziwe połączenia nie są łączone:** babcia, która dzwoni dwa razy w ciągu minuty, to ważna informacja („2 nieodebrane”). Połączenie łączy się tylko z SMS-em operatora.
+- **Ograniczenia (do pracy):** lista zwrotów obejmuje treść zaobserwowaną w teście i typowe warianty; inni operatorzy mogą pisać inaczej – lista jest w jednym miejscu (`MissedCallNotices`) i łatwo ją rozszerzyć. Dwa zdarzenia o tym samym połączeniu przyjęte w tej samej milisekundzie mogą się nie połączyć (żadne nie widzi drugiego przed zapisem) – skutkiem jest jeden nadmiarowy push, a nie utrata zdarzenia.
+
+### 2.18. Przypomnienia: model i działanie (2026-12-12, P1-2)
+
+- **Przypomnienie na osobę, nie na zdarzenie (READAI §8.4):** tabela `reminders` z kluczem osoby (`person_key`) – numer kontaktu w E.164, a dla nieznanego nadawcy jego numer w E.164 albo surowy napis. Dzięki temu „600 200 300”, „+48600200300” i „0048600200300” to ta sama osoba. Częściowy indeks `UNIQUE (user_id, person_key) WHERE status = 'OPEN'` pilnuje w bazie, że otwarte jest najwyżej jedno; zamknięte zostają jako historia.
+- **Stara tabela `interaction_sla_records` (V1) usunięta:** nigdy nie miała encji ani kodu i zakładała rekord na każde zdarzenie, czyli 6 równoległych serii przypomnień dla 5 SMS-ów i 1 połączenia babci.
+- **Poziom = najwyższy z grupy:** HIGH może wzrosnąć do CRITICAL, ale nie odwrotnie. Termin następnego przypomnienia liczony od ostatniego zdarzenia, bo samo zdarzenie właśnie dało powiadomienie.
+- **Tylko CRITICAL/HIGH dołączają do przypomnienia.** Zwykła wiadomość MEDIUM od tej samej osoby nie zmienia liczników – to świadome uproszczenie.
+- **Krok potoku `ReminderStep` (60) i jedna transakcja na cały potok:** zdarzenie, wpis Outbox i przypomnienie zapisują się razem albo wcale. Wcześniej transakcja obejmowała tylko krok Outbox.
+- **Monitor przez Outbox:** push z przypomnieniem idzie tą samą drogą co pierwsze powiadomienie (Outbox → RabbitMQ → FCM), więc dostaje te same gwarancje (potwierdzenia brokera, DLQ). Stan jest w bazie – przetrwa restart serwera i nie zależy od tego, czy Android (np. MIUI) zamknął aplikację. To główny argument za przypomnieniami po stronie serwera (READAI §5).
+- **Współbieżność:** trzy miejsca zmieniają przypomnienie: nowe zdarzenie, monitor i odpowiedź użytkownika. Wszystkie biorą wiersz z blokadą `PESSIMISTIC_WRITE`, więc zmiany idą po kolei; monitor używa SKIP LOCKED (kilka instancji serwera nie wyśle tego samego przypomnienia dwa razy). `@Version` to dodatkowe zabezpieczenie – konflikt daje 409.
+- **Automatyczne zamykanie tylko połączeniem „po”:** połączenie wcześniejsze niż pierwsze zdarzenie przypomnienia go nie zamyka, bo telefon może zgłosić zdarzenia w innej kolejności, niż się wydarzyły.
+- **Odpowiedź na zamknięte przypomnienie = 200 bez zmian:** użytkownik może kliknąć w stare powiadomienie; błąd byłby mylący.
+- **Czas wstrzykiwany (`Clock`), a monitor przyjmuje „teraz” jako parametr:** testy sprawdzają rytm 5/30 min i limit 12 h bez czekania.
+- **Do pracy:** schemat stanów przypomnienia (OPEN → ACKNOWLEDGED / CALLED_BACK / AUTO_CLOSED / EXPIRED) i diagram sekwencji „zdarzenie → przypomnienie → monitor → Outbox → push”.
+
+### 2.17. Kody błędów API: własne wyjątki zamiast IllegalArgumentException (2026-12-12, P1-7)
+
+- **Problem:** serwisy rzucały `IllegalArgumentException` przy braku rekordu, duplikacie i złym logowaniu, więc wszystko dawało 400. Klient nie mógł odróżnić „popraw dane” od „tego już nie ma” czy „to już istnieje”.
+- **Decyzja:** trzy wyjątki w `common.exception`, niezależne od Springa (warstwa aplikacji nie zna HTTP), a zamiana na kody tylko w `ApiExceptionHandler`:
+  - `NotFoundException` → 404,
+  - `ConflictException(field, message)` → 409 z `fields`, żeby aplikacja pokazała błąd pod polem formularza (tak jak 400),
+  - `InvalidCredentialsException` → 401.
+- **Cudzy rekord = 404, nie 403:** usunięcie kontaktu innego użytkownika daje ten sam kod i komunikat co nieistniejący identyfikator. 403 zdradzałoby, że rekord istnieje (ochrona przed IDOR, OWASP API1). Dlatego komunikat „Nie znaleziono kontaktu lub brak uprawnień” został skrócony do „Nie znaleziono kontaktu”.
+- **Logowanie = 401 z jednym komunikatem** dla złego e-maila i złego hasła – nie da się sprawdzić, czy konto istnieje (enumeracja kont).
+- **UNIQUE w bazie → 409:** sprawdzenie duplikatu w serwisie nie chroni przed dwoma równoczesnymi zapisami; drugi zatrzymuje ograniczenie UNIQUE (V5/V6) i `DataIntegrityViolationException`. Wcześniej to dawało 500.
+- **Duplikat numeru zmienił kod z 400 na 409**, a słowo bez liter dalej daje 400 – to różne sytuacje: dane są poprawne, ale kolidują z istniejącymi, vs dane są złe.
+- **Aplikacja mobilna:** `api.js` pokazuje `message` i `fields` dla każdego kodu błędu, więc nie wymagała zmian.
+- **Do pracy:** tabela kodów z API.md nadaje się do rozdziału o API; uzasadnienie 404 zamiast 403 – do części o bezpieczeństwie.
+
+### 2.16. Słowa kluczowe od nieznanych numerów i testy scenariuszy (2026-12-12, P0-7)
+
+- **Decyzja (READAI §7.2):** dla numeru spoza kontaktów słowa kluczowe domyślnie nie działają. Powód: spam i wyłudzenia często zawierają słowa typu „pilne”, a nieznany nadawca nie ma żadnej wiarygodności. Użytkownik, który woli czułość niż spokój, może to włączyć.
+- **NONE ≠ nieznany numer:** obie sytuacje dają 0 punktów za nadawcę, ale kontakt NONE to osoba, którą użytkownik zna – dla niej słowa działają zawsze („jej zwykłe wiadomości mnie nie interesują, ale »POMOCY« tak”). Numer zastrzeżony jest traktowany jak nieznany.
+- **Gdzie decyzja:** w `KeywordAnalysisStep`, a nie w strategii punktacji – przy wyłączonej opcji słowa po prostu nie są dopasowywane. Dzięki temu `matchedKeywords` w kontekście opisuje, co faktycznie wpłynęło na wynik (przyda się w historii zdarzeń). Krok korzysta z tego, że kontakt jest szukany wcześniej (kolejność 20 < 30).
+- **Ustawienie w osobnym endpoincie** `PUT /users/me/settings` zamiast w `PUT /users/me`: zmiana przełącznika w aplikacji nie musi przesyłać numeru telefonu, a każde żądanie ma jedną odpowiedzialność.
+- **Migracja V8:** `DEFAULT FALSE` także dla istniejących kont – wybór bezpieczniejszego zachowania bez pytania użytkownika.
+- **Testy S1–S8 1:1:** `PriorityScenariosTest` sprawdza każdy scenariusz z READAI §3 przez HTTP z prawdziwym tokenem (token → potok → odpowiedź), z nazwami testów odpowiadającymi numerom scenariuszy. Przypomnienia z oczekiwanych wyników (S1, S2, S5, S6) są poza zakresem – sprawdzany jest poziom priorytetu.
+- **Do pracy:** rozdział z weryfikacją – tabela S1–S8 z oczekiwanym i otrzymanym wynikiem; raport testów Gradle jako dowód.
+
+### 2.15. Dopasowanie słów kluczowych: początek wyrazu (2026-12-12, P0-8)
+
+- **Wcześniej:** `content.contains(keyword)` – „pilne” pasowało do „niepilne”, „pomoz” nie pasowało do „pomóż”, a „POMOCY!!!” działało tylko przypadkiem.
+- **Normalizacja:** małe litery według `Locale pl`, „ł”→„l”, NFD i usunięcie znaków łączących (`\p{M}`). Ta sama funkcja dla treści SMS-a i słowa kluczowego, więc obie strony zawsze mają tę samą postać.
+- **Wyrazy:** podział po wszystkim, co nie jest literą ani cyfrą (`[^\p{L}\p{N}]+`) – interpunkcja, emoji i spacje to separatory.
+- **Odmiana – decyzja:** READAI §7.3 dawał dwie drogi: kilka form wpisywanych przez użytkownika albo dopasowanie po początku słowa. Wybrane **dopasowanie po początku wyrazu, domyślnie dla każdego słowa**:
+  - zakotwiczenie na początku wyrazu załatwia „pilne” ≠ „niepilne”;
+  - polska odmiana jest głównie końcówkowa: „pomoc” → „pomocy”, „pomocą”; „pilne” → „pilnego”; „szpital” → „szpitalu”;
+  - tańszy fałszywy alarm (np. „tata” w „tatar”) zgodnie z zasadą z §2.2;
+  - jedna reguła do wyjaśnienia w UI („słowo pasuje do początku wyrazu”), bez składni z gwiazdką.
+  Formy ze zmianą tematu („pomoc” / „pomóż”, „wypadek” / „wypadku”) użytkownik dodaje jako osobne słowa – albo wpisuje wspólny początek („wypad”).
+- **Liczby:** dopasowanie tylko całego wyrazu – „112” nie może pasować do „1120”, a liczby się nie odmieniają.
+- **Frazy:** „nie żyje” pasuje tylko do kolejnych wyrazów, więc „nie, on żyje” nie wywołuje alarmu.
+- **Duplikaty:** porównywane po normalizacji, bo „pomoz” i „pomóż” działają identycznie. Słowo zapisane jest tak, jak je wpisano (z ogonkami) – do wyświetlania.
+- **Wydajność:** treść SMS-a normalizowana raz na zdarzenie; słów kluczowych jest kilka–kilkanaście na użytkownika, więc dopasowanie liniowe wystarcza.
+- **Do pracy:** rozdział o algorytmie – tabela przypadków z `KeywordMatcherTest` (pasuje / nie pasuje) jako dowód działania reguł; dyskusja kompromisu precyzja / czułość.
 
 ### 2.3. Lokalny alarm bez internetu (2026-11-30)
 
 - SMS i połączenie docierają do telefonu bez internetu, ale alarm nadaje serwer – system zawiódłby dokładnie wtedy, gdy jest potrzebny. Telefon trzyma lokalną listę numerów CRITICAL i sam alarmuje, gdy serwer nie potwierdzi zdarzenia w ~10 s; po powrocie sieci przekazuje zdarzenie z tym samym `eventId` (brak duplikatu).
 - Świadome uproszczenie: lokalnie bez słów kluczowych (READAI §8.6).
+
+### 2.14. Model zdarzenia i idempotencja po `eventId` (2026-12-09, P0-6)
+
+- **Kształt:** według READAI §6 – `eventId`, `type`, `sender`, `content`, `occurredAt`. Endpoint zmieniony z `/ingestion/messages` na `/ingestion/events`, bo przyjmuje też połączenia; aplikacja mobilna jeszcze go nie używała, więc bez okresu przejściowego.
+- **Typy jako enum z zachowaniem:** `EventType` ma flagi `classified` (SMS, MISSED_CALL) i `hasContent` (tylko SMS). Kroki potoku pytają typ, zamiast porównywać nazwy – dodanie typu nie wymaga zmian w krokach. ANSWERED_CALL i OUTGOING_CALL są zapisywane bez priorytetu i bez wpisu Outbox; posłużą do automatycznego zamykania przypomnień (READAI §8).
+- **Idempotencja:** `eventId` nadaje telefon, bo to on ponawia wysyłkę (brak sieci, brak odpowiedzi serwera, lokalny alarm z READAI §8.6). Dwie warstwy:
+  1. `EventIngestionService` sprawdza, czy zdarzenie już jest, i zwraca jego pierwotny wynik ze statusem `DUPLICATE` (200, nie błąd – telefon traktuje to jako potwierdzenie);
+  2. `UNIQUE (recipient_user_id, event_id)` w bazie zatrzymuje dwie równoczesne wysyłki, które obie minęły sprawdzenie. `saveAndFlush` sprawia, że naruszenie wychodzi w kroku potoku jako `DataIntegrityViolationException`, a nie przy commicie; serwis łapie je i zwraca `DUPLICATE`.
+- **Dlaczego UNIQUE per użytkownik, a nie globalnie:** `eventId` pochodzi od klienta. Globalny klucz pozwoliłby jednemu użytkownikowi „zająć” identyfikator i zablokować zdarzenie innego (test `sameEventIdFromAnotherUserIsNotADuplicate`).
+- **Wynik zapisany przy zdarzeniu:** nowa kolumna `priority_score`, żeby odpowiedź na duplikat była identyczna z pierwszą, a historia pokazywała punkty.
+- **Prywatność (READAI §10):** payload Outbox ma `messageId`, `eventId`, `recipientUserId`, `type`, `priority`, `score` – bez nadawcy i treści SMS-a. Treść aplikacja pobierze po uwierzytelnieniu. Wcześniej rozważane dopisanie nadawcy i treści do payloadu odrzucone jako sprzeczne z READAI.
+- **Migracja V7:** stare wiersze to SMS-y bez `eventId` z telefonu – dostają `gen_random_uuid()`, typ `SMS` i `occurred_at = created_at`; dopiero potem `NOT NULL`. Sprawdzone na PostgreSQL na bazie z istniejącym SMS-em.
+- **Długi SMS:** obcinany do 2000 znaków w `SanitizationStep` (READAI §9), zarówno treść surowa, jak i oczyszczona – baza nie przyjmie dowolnie dużego tekstu.
+- **Do pracy:** rozdział o niezawodności – idempotentne API jako warunek bezpiecznych ponowień (at-least-once po stronie telefonu, exactly-once w efekcie po stronie serwera).
+
+### 2.13. Odbiorca zdarzenia wyłącznie z tokena (2026-12-09, P0-3)
+
+- **Luka:** `POST /api/v1/ingestion/messages` przyjmował `recipientUserId` w JSON-ie. Każdy zalogowany użytkownik mógł więc wstrzyknąć wiadomość – a przez to alarm CRITICAL – na telefon innej osoby, znając tylko jej UUID. To klasyczny błąd typu *Broken Object Level Authorization* (OWASP API1) – ten sam rodzaj, przed którym CRUD kontaktów i słów był chroniony od początku.
+- **Rozwiązanie:** odbiorcą jest zawsze właściciel tokena: kontroler bierze e-mail z `Principal` (ustawiony przez filtr JWT), szuka użytkownika i przekazuje jego id do potoku. Pole zniknęło z `IncomingMessageCommand`, więc nie ma kodu, który mógłby go przypadkiem użyć.
+- **Zgodność wstecz:** Spring Boot domyślnie wyłącza `FAIL_ON_UNKNOWN_PROPERTIES`, więc starszy klient wysyłający `recipientUserId` dostaje 200, a pole jest po prostu ignorowane. Test sprawdza dokładnie ten przypadek (token A + id B w JSON-ie → wiadomość u A).
+- **Dlaczego test przez HTTP, a nie jednostkowy:** luka leżała na styku żądania, filtra JWT i kontrolera. `IngestionControllerTest` używa `@SpringBootTest` + `@AutoConfigureMockMvc` (w Boot 4 pakiet `org.springframework.boot.webmvc.test.autoconfigure`), z prawdziwym tokenem z `JwtService`; `OutboxEventPublisher` jest zamockowany, żeby test nie łączył się z RabbitMQ.
+- **Do pracy:** rozdział o bezpieczeństwie – przykład luki autoryzacji na poziomie obiektu, jej naprawy i testu regresyjnego.
+
+### 2.12. Numery telefonów w E.164 (2026-12-09, P0-5)
+
+- **Problem:** ten sam numer przychodzi w różnych postaciach: w kontaktach „600 100 300”, w SMS-ie „+48600100300”, czasem „0048…”. Porównanie napisów nie dopasuje nadawcy do kontaktu, więc babcia z rolą CRITICAL byłaby „nieznanym numerem” (0 pkt).
+- **Rozwiązanie:** każdy numer zapisywany i wyszukiwany w formacie E.164 (`+48600100300`) przez bibliotekę Google libphonenumber. Jedna funkcja (`PhoneNumbers.toE164`) służy do zapisu kontaktu, numeru konta, dopasowania nadawcy (`ContactMatcher`) i migracji danych, więc wszystkie miejsca liczą to samo.
+- Numer bez prefiksu kraju = polski. Sprawdzamy tylko, czy numer jest *możliwy* (długość), a nie czy jest *przydzielony*: zbyt surowa walidacja odrzuciłaby nowy zakres numerów, a skutkiem byłby kontakt, którego nie da się dodać.
+- Nadawca z literami („Orange”, „mBank”) albo krótki numer usługi nie jest numerem, więc nie pasuje do żadnego kontaktu. Bez tej reguły biblioteka zamieniłaby litery na cyfry jak na klawiaturze telefonu.
+- **Migracja danych w Javie (V5), nie w SQL:** formatów numerów nie da się rzetelnie rozpoznać wyrażeniami w SQL, a migracja w Javie używa tej samej funkcji co aplikacja. Po normalizacji mogą powstać duplikaty („600100300” i „+48 600 100 300”). Zostaje kontakt z najmocniejszą rolą, przy remisie najstarszy, bo pomyłka w drugą stronę osłabiłaby alarm. Dopiero potem V6 zakłada `UNIQUE (user_id, phone_number)`. Logika scalania (`plan`) jest czystą funkcją z testami.
+- Błąd numeru i duplikat zwracają `fields.phoneNumber` (`InvalidFieldException`), więc aplikacja pokazuje komunikat pod polem.
+- **Do pracy:** rozdział o modelu danych; przykład, dlaczego normalizacja jest warunkiem poprawnej klasyfikacji (scenariusz S1 nie działa bez niej).
 
 ### 2.11. Druga wersja wyglądu: fiolet, biel, złoto (2026-12-07)
 

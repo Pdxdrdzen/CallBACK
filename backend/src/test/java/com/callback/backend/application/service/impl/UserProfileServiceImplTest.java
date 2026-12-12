@@ -1,5 +1,6 @@
 package com.callback.backend.application.service.impl;
 
+import com.callback.backend.common.exception.NotFoundException;
 import com.callback.backend.application.dto.UpdateProfileRequest;
 import com.callback.backend.application.dto.UserProfileResponse;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
@@ -40,20 +41,20 @@ class UserProfileServiceImplTest {
     }
 
     @Test
-    void updateStoresTrimmedPhone() {
+    void updateStoresPhoneInE164() {
         UserEntity user = UserEntity.builder().email("a@b.pl").build();
         when(repository.findByEmail("a@b.pl")).thenReturn(Optional.of(user));
         when(repository.save(any(UserEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserProfileResponse profile = service.updateProfile("a@b.pl", new UpdateProfileRequest(" 600 100 200 "));
 
-        assertEquals("600 100 200", profile.phoneNumber());
+        assertEquals("+48600100200", profile.phoneNumber());
     }
 
     @Test
     void unknownUserIsRejected() {
         when(repository.findByEmail("x@y.pl")).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.getProfile("x@y.pl"));
+        assertThrows(NotFoundException.class, () -> service.getProfile("x@y.pl"));
     }
 }

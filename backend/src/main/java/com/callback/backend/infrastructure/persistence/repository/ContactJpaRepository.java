@@ -14,6 +14,8 @@ public interface ContactJpaRepository extends JpaRepository<ContactEntity, UUID>
 
     boolean existsByUserIdAndPhoneNumber(UUID userId, String phoneNumber);
 
+    boolean existsByUserIdAndPhoneNumberAndIdNot(UUID userId, String phoneNumber, UUID id);
+
     Optional<ContactEntity> findByUserIdAndPhoneNumber(UUID userId, String phoneNumber);
 
     Optional<ContactEntity> findByIdAndUserId(UUID id, UUID userId);
