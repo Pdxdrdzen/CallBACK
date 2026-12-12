@@ -160,6 +160,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.25. Limit prób (2026-12-12, P2-1)
+
+- **Algorytm:** kubełek tokenów (Bucket4j) – pozwala na krótki wybuch (np. kilka SMS-ów naraz z grupy) i równomiernie odnawia limit, zamiast resetować go co pełną minutę (okno stałe przepuszcza podwójną liczbę żądań na granicy okien).
+- **Klucz:** logowanie, rejestracja i odświeżenie – adres IP (użytkownik nie jest jeszcze znany); zdarzenia – zalogowany użytkownik, bo kilka telefonów za jednym NAT-em (np. sieć komórkowa) ma ten sam adres.
+- **Wartości:** logowanie 10/min spowalnia zgadywanie haseł ok. 100 razy w porównaniu z samym BCrypt (koszt 12, ok. 0,25 s); zdarzenia 120/min to zapas na zwykłe użycie telefonu, ale zatrzymuje zapętloną aplikację.
+- **Pamięć w procesie, nie Redis:** jedna instancja serwera wystarczy na potrzeby pracy; przy kilku instancjach każda liczyłaby osobno (limit × liczba instancji). Bucket4j ma gotowe backendy (Redis, JDBC) – zmiana bez przepisywania filtra.
+- **Ograniczenie:** limit logowania jest na IP, nie na konto – atak rozproszony z wielu adresów na jedno konto nie jest zatrzymany. Dodatkowy limit na e-mail wymagałby czytania treści żądania w filtrze; odłożone.
+- **Pułapka:** filtr jako `@Component` Spring Boot rejestruje też w kontenerze servletów, przed Spring Security – nie znałby użytkownika, a `OncePerRequestFilter` pominąłby drugie wywołanie w łańcuchu Security. Dlatego filtr tworzy `SecurityConfig`.
+
 ### 2.24. Refresh tokeny z rotacją (2026-12-12, P1-8)
 
 - **Dlaczego:** telefon wysyła zdarzenia w tle przez całą dobę. Access token ważny 24 h oznaczał albo przerwę w działaniu co dobę, albo trzymanie hasła w aplikacji. Długi access token jest też groźny – JWT nie da się odwołać przed wygaśnięciem.

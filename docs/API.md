@@ -44,6 +44,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 | 405 | metoda HTTP nieobsługiwana pod adresem (nagłówek `Allow`) |
 | 409 | duplikat: e-mail przy rejestracji (`fields.email`), numer w kontaktach (`fields.phoneNumber`), słowo kluczowe (`fields.keyword`) |
 | 415 | treść inna niż JSON |
+| 429 | za dużo prób (od P2-1): logowanie 10/min, rejestracja 10/h, odświeżenie 30/min – na adres IP; zdarzenia z telefonu 120/min – na użytkownika. Nagłówek `Retry-After` (sekundy); udane żądania mają `X-RateLimit-Remaining` |
 | 500 | tylko nieprzewidziana awaria serwera |
 
 ## 1. Moduł Zarządzania Kontaktami (Faza 2.1)

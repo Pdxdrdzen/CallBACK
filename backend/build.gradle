@@ -41,6 +41,9 @@ dependencies {
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
 	implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.44'
 	implementation 'com.google.firebase:firebase-admin:9.4.1'
+	// P2-1: limit prób (token bucket); Caffeine trzyma kubełki z wygasaniem, żeby mapa nie rosła bez końca
+	implementation 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
+	implementation 'com.github.ben-manes.caffeine:caffeine'
 
 	runtimeOnly 'org.postgresql:postgresql'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.3'
