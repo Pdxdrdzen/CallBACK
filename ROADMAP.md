@@ -30,6 +30,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Potok przetwarzania | Chain of Responsibility: kroki sortowane po `getOrder()` (sanityzacja → kontakt → słowa → punktacja → zapis) | `application/pipeline/` |
 | Punktacja | Strategy: lista strategii sumowana w `PriorityEvaluator`, progi 80/50/25 zgodne z READAI | `application/strategy/` |
 | Outbox | wiadomość i zdarzenie Outbox zapisywane w jednej transakcji | `pipeline/step/OutboxPersistenceStep.java` |
+| Model zdarzenia (P0-6) | `POST /api/v1/ingestion/events`: `eventId`, `type` (SMS / MISSED_CALL / ANSWERED_CALL / OUTGOING_CALL), `sender`, `content` (tylko SMS, obcinany do 2000 znaków), `occurredAt`; deduplikacja po (użytkownik, `eventId`) – ponowna wysyłka zwraca `DUPLICATE` z pierwotnym wynikiem, bez drugiego pusha; odebrane i wychodzące zapisywane bez priorytetu i bez Outbox; payload Outbox bez nadawcy i treści (READAI §10); migracja V7 (stare wiersze → SMS z nowym `eventId`); 9 testów przez HTTP + 3 sanityzacji | `IngestionController`, `EventIngestionService`, `domain/model/EventType.java`, `V7__event_model.sql` |
 | Outbox – odczyt | pobieranie partii z `FOR UPDATE SKIP LOCKED` (bezpieczne przy wielu instancjach) | `persistence/repository/OutboxEventJpaRepository.java` |
 | Kolejki | topologia RabbitMQ: exchange główny i DLX, kolejki critical, high, standard i DLQ, konwerter JSON | `config/RabbitMQConfig.java` |
 | FCM | inicjalizacja Firebase z trybem symulacji (dry-run), gdy brak klucza | `config/FirebaseConfig.java`, `infrastructure/notification/` |
@@ -49,7 +50,6 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 |---|---|---|---|
 | P0-1 | Dokończyć test na telefonie (większość zrobiona 2026-11-30, wyniki w `SPIKE.md`): SMS przy zamkniętej aplikacji **z włączonym Autostartem**, SMS wieloczęściowy, numer zastrzeżony, połączenie wychodzące; po P0-2 – czy odczyt `CallLog` podaje numer i typ (MISSED / REJECTED) | brakuje odpowiedzi, czy SMS-y docierają do zamkniętej aplikacji | mobile |
 | P0-2 | Uprościć prototyp według wyników testu: usunąć RCB (`CellBroadcastProbeReceiver`, `RECEIVE_EMERGENCY_BROADCAST`, klasyfikacja „cellbroadcast”) i odczyt powiadomień (D); **zostawić C** (jedyne źródło działające bez Autostartu); po przejściu B do IDLE odczytać ostatni wpis `CallLog` (numer, typ MISSED / REJECTED / INCOMING / OUTGOING, czas trwania) – to daje też połączenia wychodzące | B nie podaje numeru na MIUI, D zmienia treść SMS-ów, RCB poza zakresem | mobile |
-| P0-6 | Model zdarzenia: `eventId`, `type` (SMS / MISSED_CALL / ANSWERED_CALL / OUTGOING_CALL), treść opcjonalna dla połączeń, `occurredAt`; deduplikacja po `eventId` | połączenia nie mają treści, a dziś `rawContent` jest wymagane | backend |
 | P0-7 | (Role i ich punkty – przeniesione do F1, sekcja 3.1.) Kalibracja punktacji według READAI §7.2: role NONE/LOW/MEDIUM/HIGH/CRITICAL = 0/10/25/50/80 pkt, poziom słowa kluczowego (25/40/55) zamiast wagi 1–5, najsilniejsze słowo zamiast sumy, opcja „słowa od nieznanych numerów” (domyślnie wyłączona). NONE tymczasowo = 0 pkt ze słowami kluczowymi; punkty ról w konfiguracji, żeby łatwo to zmienić | obecne liczby nie spełniają scenariuszy S1–S8 | backend |
 | P0-8 | Dopasowanie słów: całe słowa, `Locale("pl")`, interpunkcja, odmiana / dopasowanie po początku słowa, ignorowanie polskich znaków („pomoz” = „pomóż”, „ł” zamieniane osobno) | „pilne” pasuje do „niepilne”, a „pomoc” nie pasuje do „pomóż” | backend |
 
@@ -135,14 +135,14 @@ Warunek wstępny: na `main` musi być potok przetwarzania i konfiguracja RabbitM
 | `callBACK-lancuch-odpowiedzialnosci-dla-potoku-wejsciowego` | potok, `IngestionController`, Outbox | ✅ przeniesiony na `main` i scalony (PR #6); po scaleniu poprawiony w `callBACK-boot4-po-scaleniu` |
 | `callBACK-rabbtmq-config` | RabbitMQ, FCM, publikowanie Outbox | ✅ scalony (PR #9); po scaleniu poprawiony w `callBACK-rabbitmq-jackson3` (Jackson 3, konwerter, DLQ) |
 
-**P0-3 jest odblokowane.** Pełna ścieżka działa: `/ingestion/messages` → potok → Outbox → RabbitMQ → konsument → FCM (dry-run bez klucza Firebase).
+Pełna ścieżka działa: `/ingestion/events` → potok → Outbox → RabbitMQ → konsument → FCM (dry-run bez klucza Firebase).
 
-Znane braki po scaleniu RabbitMQ (do P0-6 / etapu 6):
-- payload zdarzenia w Outbox ma tylko `score`, `priority`, `messageId`, `recipientUserId` – push pokazuje nadawcę „Nieznany” i pustą treść;
+Znane braki po scaleniu RabbitMQ (do etapu 6):
+- payload w Outbox celowo nie ma nadawcy ani treści (READAI §10: push niesie tylko id zdarzenia i poziom). `NotificationQueueConsumer` i `FcmNotificationService` nadal próbują je czytać i logują „Nieznany” – do przebudowy przy pushu (etap 6): treść push z typu i poziomu, szczegóły aplikacja pobiera po `messageId`;
 - `OutboxEventPublisher` używa `Confirm.isAck()`, oznaczonego w Spring AMQP 4 do usunięcia.
 
 Zmiany w etapach 2–4 wynikające ze wstawki:
-- **Etap 3:** P0-5 (E.164 + UNIQUE) zrobione jako V5 i V6 (2026-12-09). Model zdarzenia (P0-6) idzie jako **V7**. `ContactLookupStep` korzysta z `ContactMatcher.findBySender` (2026-12-09).
+- **Etap 3:** P0-5 (E.164 + UNIQUE) zrobione jako V5 i V6 (2026-12-09). Model zdarzenia (P0-6) zrobiony jako **V7** (2026-12-09); ustawienie „słowa od nieznanych numerów” przechodzi do P0-7 (kolejna wolna migracja: V8). `ContactLookupStep` korzysta z `ContactMatcher.findBySender` (2026-12-09).
 - **Etap 4 (P0-7):** zostaje tylko opcja „słowa od nieznanych numerów”; punkty ról (F1), poziomy słów 25/40/55 i „najsilniejsze słowo zamiast sumy” są zrobione (2026-12-07).
 - **Etap 2 (P1-7):** podstawowy `ApiExceptionHandler` jest; zostaje rozróżnienie 404 / 409 (własne wyjątki zamiast `IllegalArgumentException`).
 
@@ -153,7 +153,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 | ~~0. Porządek w repo~~ ✅ | `mobile/` w głównym repo (F0, branch `callBACK-etap0-mobile-w-repo`); dokumenty na `callBACK-dokumentacja-readai-roadmap` | zrobione 2026-12-05 |
 | 1. Telefon | P0-2, potem dokończenie P0-1 (telefon z SIM już działa) | można robić równolegle z etapem 2 |
 | 2. Krytyczne bezpieczeństwo | ~~P0-3~~ (zrobione), ~~P0-4~~ (zrobione), P1-7 | małe zmiany, duży zysk |
-| 3. Model danych v2 | ~~P0-5~~ (zrobione: V5, V6), P0-6 (V7: typ zdarzenia, ustawienie nieznanych numerów), P3-2 | po wyniku etapu 1 |
+| 3. Model danych v2 | ~~P0-5~~ (zrobione: V5, V6), ~~P0-6~~ (zrobione: V7), P3-2 | po wyniku etapu 1 |
 | 4. Silnik klasyfikacji | P0-7, P0-8, P1-1 | testy S1–S8 od razu, to materiał do rozdziału z weryfikacją |
 | 5. Przypomnienia | P1-2, P1-14 | serce tematu |
 | 6. Kolejki i push | P1-3, P1-4, P1-5, P1-6, P2-7 | |
@@ -180,6 +180,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-09 | P0-6 (branch `callBACK-p0-6-model-zdarzenia`): model zdarzenia według READAI §6. Endpoint `POST /api/v1/ingestion/events` zastępuje `/messages` (aplikacja mobilna jeszcze go nie używała). `EventType` z flagami „klasyfikowany” / „ma treść”, `IncomingEventCommand`, `IngestionResult`, `EventIngestionService` (idempotencja po `eventId`, także przy dwóch równoczesnych wysyłkach – łapany `DataIntegrityViolationException` z UNIQUE). Kroki potoku pomijają słowa i punktację dla ANSWERED/OUTGOING; Outbox tylko dla zdarzeń z priorytetem; payload z `eventId` i `type`, bez nadawcy i treści. `SanitizationStep` obcina treść do 2000 znaków. Migracja V7: `event_id`, `event_type` (CHECK), `occurred_at`, `priority_score`, `UNIQUE (recipient_user_id, event_id)`, treść i priorytet mogą być NULL. Testy: 62. Na PostgreSQL: V7 na bazie z istniejącym SMS-em, pełna ścieżka z RabbitMQ (SMS → CRITICAL, powtórka → DUPLICATE, odebrane → bez pusha, numer zastrzeżony → LOW). Kolejna wolna migracja: V8. |
 | 2026-12-09 | P0-3 (branch `callBACK-p0-3-odbiorca-z-tokena`): odbiorca zdarzenia z tokena. `IngestionController` ustala użytkownika z `Principal` (e-mail z JWT), `MessageIngestionPipeline.execute(recipientUserId, command)`, z `IncomingMessageCommand` usunięte `recipientUserId` (Spring Boot ignoruje nieznane pola, więc stary klient nie dostaje błędu, ale nie może już wskazać odbiorcy). `IngestionControllerTest` (3 testy przez MockMvc z filtrami bezpieczeństwa i prawdziwym JWT). Testy: 53. Na PostgreSQL: token A + `recipientUserId` B w JSON-ie → wiadomość u A, B ma 0; bez tokena → 403. Sekcja 3 w API.md. |
 | 2026-12-09 | Poprawka po scaleniu PR #9 (RabbitMQ), branch `callBACK-rabbitmq-jackson3`: `main` się nie kompilował – kod RabbitMQ był pod Jacksona 2 (`com.fasterxml.jackson.databind`, `Jackson2JsonMessageConverter`), a Spring Boot 4 ma Jacksona 3 (`tools.jackson.databind`, `JacksonJsonMessageConverter`). Konwerter z `setAlwaysConvertToInferredType(true)` (konsument odrzucał `ObjectNode` spoza zaufanych pakietów). `default-requeue-rejected=false` – wiadomość z błędem idzie do DLQ zamiast wracać w pętli (było 813 prób w kilka sekund). W testach listenery RabbitMQ nie startują (`auto-startup=false`). Testy: 50; sprawdzona pełna ścieżka do FCM dry-run na PostgreSQL i RabbitMQ. |
 | 2026-12-09 | Poprawka po scaleniu PR #6 (potok) i #7 (P0-5), branch `callBACK-boot4-po-scaleniu`: `main` się nie kompilował – przeniesienie potoku obniżyło Spring Boot do 3.3.5, a P0-5 dodał `spring-boot-starter-flyway`, którego w Boot 3 nie ma. Powrót do Spring Boot 4.1.1 (startery `webmvc` i testowe Boot 4). `ContactLookupStep` szuka nadawcy przez `ContactMatcher` (E.164), test `ContactLookupStepTest`. Testy: 50; aplikacja z potokiem startuje na PostgreSQL 15 z migracjami V1–V6. P0-3 odblokowane. |

@@ -161,25 +161,39 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 
 ## 3. Przyjmowanie zdarzeń z telefonu (potok)
 
-### Wysłanie zdarzenia (SMS)
-* **URL:** `POST /api/v1/ingestion/messages`
+### Wysłanie zdarzenia
+* **URL:** `POST /api/v1/ingestion/events`
 * **Autoryzacja:** wymagany nagłówek `Authorization: Bearer <token>`.
 * **Odbiorca:** zawsze właściciel tokena (P0-3). Ciało żądania **nie** zawiera odbiorcy; pole `recipientUserId` wysłane przez starszego klienta jest ignorowane.
 * **Body (JSON):**
 ```json
 {
-  "senderIdentifier": "600100300",
-  "rawContent": "Zadzwoń pilnie"
+  "eventId": "5f471e60-f88b-4f6b-b344-45f78a4951ab",
+  "type": "SMS",
+  "sender": "600 100 300",
+  "content": "Zadzwoń pilnie",
+  "occurredAt": "2026-12-09T10:15:00+01:00"
 }
 ```
+
+| Pole | Wymagane | Opis |
+|---|---|---|
+| `eventId` | tak | UUID nadany na telefonie. Ponowna wysyłka z tym samym `eventId` nie tworzy duplikatu. |
+| `type` | tak | `SMS`, `MISSED_CALL`, `ANSWERED_CALL` albo `OUTGOING_CALL`. |
+| `sender` | nie | Numer w dowolnym zapisie (serwer dopasowuje kontakt w E.164). Pusty = numer zastrzeżony, traktowany jak nieznany. Maks. 100 znaków. |
+| `content` | nie | Treść SMS-a; dłuższa niż 2000 znaków jest obcinana. Dla połączeń ignorowana. |
+| `occurredAt` | tak | Czas zdarzenia na telefonie (ISO-8601 ze strefą). |
+
 * **Oczekiwany Response (200 OK):**
 ```json
 {
+  "eventId": "5f471e60-f88b-4f6b-b344-45f78a4951ab",
   "status": "PROCESSED",
-  "calculatedPriority": "CRITICAL",
-  "priorityScore": 80,
-  "sender": "600100300"
+  "type": "SMS",
+  "priority": "CRITICAL",
+  "score": 80
 }
 ```
-* **Błędy:** brak `senderIdentifier` lub `rawContent` → `400` z `fields`; brak lub nieważny token → `403`.
-* **Uwaga:** model zdarzenia (typ SMS / połączenie, `eventId`, `occurredAt`) zmieni się w P0-6.
+* **`status`:** `PROCESSED` – nowe zdarzenie; `DUPLICATE` – to `eventId` było już przyjęte, odpowiedź zawiera wynik z pierwszego przyjęcia, a push nie jest wysyłany drugi raz. Telefon może więc bezpiecznie ponawiać wysyłkę.
+* **Typy:** `SMS` i `MISSED_CALL` dostają priorytet i push. `ANSWERED_CALL` i `OUTGOING_CALL` są tylko zapisywane (posłużą do zamykania przypomnień) – `priority` i `score` mają wartość `null`.
+* **Błędy:** brak `eventId`, `type` lub `occurredAt` → `400` z `fields`; nieznany `type` → `400`; brak lub nieważny token → `403`.

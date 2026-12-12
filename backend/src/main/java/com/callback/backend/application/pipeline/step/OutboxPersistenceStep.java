@@ -12,6 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Zapisuje zdarzenie i – dla zdarzeń z priorytetem – wpis Outbox w jednej transakcji.
+ * Payload niesie tylko identyfikatory, typ i poziom: bez nadawcy i treści SMS-a (READAI §10, RODO).
+ */
 @Component
 @RequiredArgsConstructor
 public class OutboxPersistenceStep implements IngestionPipelineStep {
@@ -26,21 +30,35 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
         UserEntity recipient = userRepository.findById(context.getRecipientUserId())
                 .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono odbiorcy komunikatu"));
 
+        boolean classified = context.getEventType().isClassified();
+        boolean hasContent = context.getRawPayload() != null;
+
         IncomingMessageEntity message = IncomingMessageEntity.builder()
                 .recipientUser(recipient)
+                .eventId(context.getEventId())
+                .eventType(context.getEventType())
+                .occurredAt(context.getOccurredAt())
                 .senderIdentifier(context.getSenderIdentifier())
                 .rawContent(context.getRawPayload())
-                .sanitizedContent(context.getSanitizedContent())
-                .calculatedPriority(context.getFinalPriorityLevel())
+                .sanitizedContent(hasContent ? context.getSanitizedContent() : null)
+                .calculatedPriority(classified ? context.getFinalPriorityLevel() : null)
+                .priorityScore(classified ? context.getPriorityScore() : null)
                 .status("RECEIVED")
                 .build();
 
-        IncomingMessageEntity savedMessage = incomingMessageRepository.save(message);
+        // saveAndFlush: naruszenie UNIQUE (ten sam eventId) wychodzi tutaj, a nie dopiero przy commicie.
+        IncomingMessageEntity savedMessage = incomingMessageRepository.saveAndFlush(message);
+
+        if (!classified) {
+            return;
+        }
 
         String jsonPayload = String.format(
-                "{\"messageId\":\"%s\",\"recipientUserId\":\"%s\",\"priority\":\"%s\",\"score\":%d}",
+                "{\"messageId\":\"%s\",\"eventId\":\"%s\",\"recipientUserId\":\"%s\",\"type\":\"%s\",\"priority\":\"%s\",\"score\":%d}",
                 savedMessage.getId(),
+                savedMessage.getEventId(),
                 recipient.getId(),
+                savedMessage.getEventType(),
                 context.getFinalPriorityLevel(),
                 context.getPriorityScore()
         );

@@ -17,6 +17,9 @@ public class KeywordAnalysisStep implements IngestionPipelineStep {
 
     @Override
     public void process(MessageProcessingContext context) {
+        if (!context.getEventType().isClassified()) {
+            return;
+        }
         String content = context.getSanitizedContent().toLowerCase();
         List<KeywordEntity> userKeywords = keywordRepository.findAllByUserId(context.getRecipientUserId());
 
