@@ -16,21 +16,25 @@ Po konfiguracji aplikacja ma cztery zakładki: **Panel**, **Kontakty**, **Słowa
 
 | Ekran | Plik | Co robi |
 |---|---|---|
-| Logowanie | `src/screens/AuthScreen.js` | logowanie i rejestracja; błędy walidacji z backendu pod polami |
+| Logowanie | `src/screens/AuthScreen.js` | logowanie i rejestracja (z numerem telefonu); błędy walidacji z backendu pod polami |
 | Kontakty | `src/screens/ContactsScreen.js` | lista posortowana od roli krytycznej; dodawanie, edycja, usuwanie; wybór roli z opisem skutku |
 | Słowa | `src/screens/KeywordsScreen.js` | dodawanie słowa z poziomem (najwyższy / wysoki / średni), podpowiedzi, usuwanie z potwierdzeniem |
-| Panel | `src/screens/PanelScreen.js` | pasek i liczniki ról, osoby z przypomnieniami, słowa, przykład działania na danych użytkownika, stan uprawnień telefonu |
+| Panel | `src/screens/PanelScreen.js` | numer użytkownika, pasek i liczniki ról, rotujące podpowiedzi „Jak to działa”, osoby z przypomnieniami, słowa, stan uprawnień telefonu |
 | Telefon | `src/screens/SensorsScreen.js` | dawny ekran testowy prototypu: nadanie uprawnień i roli wykrywania połączeń, lista odebranych SMS-ów i połączeń |
 
 Pozostałe pliki: `src/api.js` (klient REST, błędy `{message, fields}`), `src/session.js` (token i flaga konfiguracji w `expo-secure-store`), `src/catalog.js` (role i poziomy z opisami), `src/ui.js` (komponenty), `src/theme.js` (kolory i typografia).
 
 ## Wygląd
 
-- Paleta „papier i atrament”: tło kremowe `#EEE8DC`, tekst prawie czarny z zieleni `#1D2420`, przyciski butelkowa zieleń `#23382D`, akcent terakota `#B5502F`. Bez gradientów.
-- Kolory poziomów: krytyczny – ciemna czerwień, wysoki – bursztyn, średni – oliwka, niski – łupek, brak – szarość.
-- Typografia: szeryfowa kursywa do nagłówków i logo, krój monospace do etykiet, przycisków i numerów telefonów. Systemowe kroje Androida (`serif`, `monospace`), bez dodatkowych paczek.
-- Bez ikon: zakładki i akcje są tekstowe, stan zaznaczony kreską.
-- Logo: „call” kursywą + „BACK” w terakotowym prostokącie. Ikona aplikacji: skrót „cB” w tym samym stylu (`assets/icon.png` i warianty adaptacyjne). Pliki ikon generuje skrypt Pillow (kroje Georgia Italic i Consolas Bold); ikonę widać na telefonie dopiero po `npx expo prebuild` i nowym buildzie.
+Druga wersja (2026-12-07, branch `callBACK-mobile-styl-fiolet-zloto`). Na życzenie: nowocześniej, tło royal purple, białe litery, akcent sun gold.
+
+- Paleta: tło `#3A1A78`, jaśniejsza powierzchnia `#46248C` (pola, karty), tekst biały i biały z przezroczystością (drugorzędny, wyciszony), akcent złoty `#FFC23D`, tekst na złocie `#2A1259`. Bez gradientów i bez cieni.
+- Poziomy bez tęczy: skala jasności zamiast osobnych kolorów. Krytyczny – złote wypełnienie, wysoki – złoty kontur, średni – biały kontur, niski – przygaszony, brak – ledwo widoczny. Odznaki to „pigułki” bez kropki.
+- Font: Bricolage Grotesque (Google Fonts, licencja OFL) w grubościach 400–800, wbudowany w APK przez plugin `expo-font` w `app.json` jako rodzina `Bricolage`. Na Androidzie grubość wybiera `fontWeight`. Style tekstu: `type` w `src/theme.js`.
+- Zaokrąglenia 8–20 px, przyciski i pola wypełnione, etykiety wersalikami z rozstrzeleniem.
+- Bez ikon: zakładki tekstowe z krótką złotą kreską, przejście do sekcji to strzałka „→” w złotym kółku.
+- Panel: u góry numer telefonu użytkownika (`GET /api/v1/users/me`); konto bez numeru widzi kartę „Podaj swój numer”. Karta „Jak to działa” co 5,5 s płynnie (zanik + lekkie przesunięcie) zmienia podpowiedź: przykłady z danych użytkownika (np. średnia rola + słowo najwyższe) i ogólne skutki ustawień. Dotknięcie przełącza od razu.
+- Logo: „call” bielą + „BACK” na złotym prostokącie. Ikona „cB” w tych barwach, generowana skryptem Pillow z pliku fontu Bricolage; widać ją po `npx expo prebuild` i nowym buildzie.
 
 ## Uruchomienie
 
@@ -42,7 +46,7 @@ Pozostałe pliki: `src/api.js` (klient REST, błędy `{message, fields}`), `src/
    ```
 3. W `mobile/`: `npx expo start`, a aplikacja na telefonie pobierze kod z Metro. Inny adres backendu: zmienna `EXPO_PUBLIC_API_URL`.
 4. Po zmianie zależności natywnych (np. `expo-secure-store`) trzeba przebudować APK (`npx expo run:android` albo `gradlew assembleDebug` w `mobile/android`).
-5. Jeśli build pada na „Filename longer than 260 characters”, buduj z krótkiej ścieżki: `subst X: <ścieżka repo>`, usuń `mobile\android\app\.cxx`, uruchom build z `X:\mobile\android`, na końcu `subst X: /d` (szczegóły: NOTATKI §1.13).
+5. Jeśli build pada na „Filename longer than 260 characters”, buduj z krótkiej ścieżki: `subst X: <ścieżka repo>`, usuń `mobile\android\app\.cxx`, uruchom build z `X:\mobile\android` (sam `expo prebuild` zawsze ze ścieżki `C:\…`), na końcu `subst X: /d` (szczegóły: NOTATKI §1.13).
 
 ## Znane braki
 

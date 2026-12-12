@@ -1,46 +1,79 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ROLES } from '../catalog';
-import { colors, fonts, levelColors, space } from '../theme';
-import { Button, Heading, Rule } from '../ui';
+import { colors, levelTone, radius, space, type } from '../theme';
+import { Arrow, Button, Field, Heading, Notice, Rule } from '../ui';
 
-export default function PanelScreen({ email, contacts, keywords, device, onOpen, onLogout }) {
+const TIP_MS = 5500;
+
+const GENERAL_TIPS = [
+  'Ustawiając rolę krytyczną, każdy SMS i nieodebrane połączenie od tej osoby staje się alarmem.',
+  'Rola wysoka daje przypomnienie przy każdej wiadomości, ale rzadsze niż krytyczna.',
+  'Słowo o poziomie najwyższym od osoby z rolą niską podnosi wiadomość do wysokiego priorytetu.',
+  'Rola brak wycisza zwykłe wiadomości tej osoby, ale słowa alarmowe dalej działają.',
+  'Wiadomość z nieznanego numeru nie wywołuje alarmu.',
+];
+
+function buildTips(contacts, keywords) {
+  const tips = [];
+  const strongest = keywords.find((k) => k.level === 'HIGHEST') ?? keywords[0];
+  const medium = contacts.find((c) => c.priorityRole === 'MEDIUM');
+  const critical = contacts.find((c) => c.priorityRole === 'CRITICAL');
+  if (strongest && medium) {
+    tips.push(
+      strongest.level === 'HIGHEST'
+        ? `${medium.name} pisze „${strongest.keyword}”. Rola średnia i słowo najwyższe dają alarm krytyczny.`
+        : `${medium.name} pisze „${strongest.keyword}”. Rola średnia i to słowo podnoszą wiadomość do wysokiego priorytetu.`,
+    );
+  }
+  if (critical) {
+    tips.push(`${critical.name} dzwoni, a ty nie odbierasz. Telefon przypomina co kilka minut, aż oddzwonisz.`);
+  }
+  return [...tips, ...GENERAL_TIPS];
+}
+
+export default function PanelScreen({ phone, contacts, keywords, device, onOpen, onLogout, onSavePhone }) {
   const counts = Object.fromEntries(ROLES.map((r) => [r.id, 0]));
   contacts.forEach((c) => {
     counts[c.priorityRole] = (counts[c.priorityRole] ?? 0) + 1;
   });
   const watched = contacts.filter((c) => c.priorityRole === 'CRITICAL' || c.priorityRole === 'HIGH');
-  const strongest = keywords.find((k) => k.level === 'HIGHEST') ?? keywords[0];
-  const parent = contacts.find((c) => c.priorityRole === 'MEDIUM');
+  const tips = useMemo(() => buildTips(contacts, keywords), [contacts, keywords]);
 
   return (
     <View>
-      <Heading kicker={email ?? 'panel'} title="Kogo pilnujemy" />
+      {phone === null ? <PhonePrompt onSave={onSavePhone} /> : null}
+      <Heading kicker={phone ?? 'twój panel'} title="Kogo pilnujemy" />
 
       <View style={styles.bar}>
         {ROLES.map((role) => {
           const n = counts[role.id];
           if (!n) return null;
-          return <View key={role.id} style={{ flex: n, backgroundColor: levelColors[role.id] }} />;
+          return <View key={role.id} style={[styles.barPart, { flex: n, backgroundColor: levelTone(role.id).accent }]} />;
         })}
-        {contacts.length === 0 ? <View style={{ flex: 1, backgroundColor: colors.line }} /> : null}
+        {contacts.length === 0 ? <View style={[styles.barPart, { flex: 1, backgroundColor: colors.line }]} /> : null}
       </View>
 
       <View style={styles.counts}>
         {ROLES.map((role) => (
           <View key={role.id} style={styles.count}>
-            <Text style={[styles.countNumber, { color: levelColors[role.id] }]}>{counts[role.id]}</Text>
+            <Text style={[styles.countNumber, (role.id === 'CRITICAL' || role.id === 'HIGH') && styles.countGold, counts[role.id] === 0 && styles.countZero]}>
+              {counts[role.id]}
+            </Text>
             <Text style={styles.countLabel}>{role.label}</Text>
           </View>
         ))}
       </View>
 
-      <Section title="Z przypomnieniami" action="kontakty" onAction={() => onOpen('contacts')}>
+      <Tips tips={tips} />
+
+      <Section title="Z przypomnieniami" onOpen={() => onOpen('contacts')}>
         {watched.length === 0 ? (
           <Text style={styles.quiet}>Nikt nie ma roli krytycznej ani wysokiej.</Text>
         ) : (
           watched.map((c) => (
             <View key={c.id} style={styles.person}>
-              <View style={[styles.personMark, { backgroundColor: levelColors[c.priorityRole] }]} />
+              <View style={[styles.personMark, { backgroundColor: levelTone(c.priorityRole).accent }]} />
               <Text style={styles.personName}>{c.name}</Text>
               <Text style={styles.personPhone}>{c.phoneNumber}</Text>
             </View>
@@ -48,25 +81,21 @@ export default function PanelScreen({ email, contacts, keywords, device, onOpen,
         )}
       </Section>
 
-      <Section title="Słowa alarmowe" action="słowa" onAction={() => onOpen('keywords')}>
+      <Section title="Słowa alarmowe" onOpen={() => onOpen('keywords')}>
         {keywords.length === 0 ? (
           <Text style={styles.quiet}>Brak słów alarmowych.</Text>
         ) : (
-          <Text style={styles.words}>{keywords.map((k) => k.keyword).join('  ·  ')}</Text>
+          <View style={styles.words}>
+            {keywords.map((k) => (
+              <View key={k.id} style={[styles.word, k.level === 'HIGHEST' && styles.wordTop]}>
+                <Text style={[styles.wordText, k.level === 'HIGHEST' && styles.wordTextTop]}>{k.keyword}</Text>
+              </View>
+            ))}
+          </View>
         )}
       </Section>
 
-      {strongest && parent ? (
-        <View style={styles.example}>
-          <Text style={styles.exampleKicker}>przykład</Text>
-          <Text style={styles.exampleText}>
-            {parent.name} pisze „{strongest.keyword}”. Rola średnia i słowo {strongest.level === 'HIGHEST' ? 'najwyższe' : 'alarmowe'}
-            {strongest.level === 'HIGHEST' ? ' dają alarm krytyczny.' : ' podnoszą priorytet wiadomości.'}
-          </Text>
-        </View>
-      ) : null}
-
-      <Section title="Telefon" action="czujniki" onAction={() => onOpen('sensors')}>
+      <Section title="Telefon" onOpen={() => onOpen('sensors')}>
         <DeviceRow label="Odbiór SMS-ów" ok={device?.receiveSms} />
         <DeviceRow label="Stan połączeń" ok={device?.readPhoneState && device?.readCallLog} />
         <DeviceRow label="Wykrywanie połączeń w tle" ok={device?.callScreeningRoleHeld === true} />
@@ -81,16 +110,74 @@ export default function PanelScreen({ email, contacts, keywords, device, onOpen,
   );
 }
 
-function Section({ title, action, onAction, children }) {
+function Tips({ tips }) {
+  const [index, setIndex] = useState(0);
+  const fade = useRef(new Animated.Value(1)).current;
+  const current = index % tips.length;
+
+  const advance = () => {
+    Animated.timing(fade, { toValue: 0, duration: 260, useNativeDriver: true }).start(({ finished }) => {
+      if (!finished) return;
+      setIndex((i) => (i + 1) % tips.length);
+      Animated.timing(fade, { toValue: 1, duration: 420, useNativeDriver: true }).start();
+    });
+  };
+
+  useEffect(() => {
+    const timer = setInterval(advance, TIP_MS);
+    return () => clearInterval(timer);
+  }, [tips.length]);
+
+  const shift = fade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
+
+  return (
+    <Pressable onPress={advance} style={styles.tips}>
+      <Text style={styles.tipsKicker}>Jak to działa</Text>
+      <Animated.Text style={[styles.tipText, { opacity: fade, transform: [{ translateY: shift }] }]}>
+        {tips[current]}
+      </Animated.Text>
+      <View style={styles.tipDots}>
+        {tips.map((_, i) => (
+          <View key={i} style={[styles.tipDot, i === current && styles.tipDotActive]} />
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+function PhonePrompt({ onSave }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(value.trim());
+    } catch (e) {
+      setError(e.fields?.phoneNumber ?? e.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.prompt}>
+      <Text style={styles.promptTitle}>Podaj swój numer</Text>
+      <Text style={styles.promptText}>Aplikacja działa na numerach telefonów, więc to on będzie widoczny u góry.</Text>
+      <Notice>{error}</Notice>
+      <Field label="Numer" value={value} onChangeText={setValue} keyboardType="phone-pad" placeholder="+48 600 000 000" />
+      <Button label="Zapisz numer" onPress={save} busy={busy} disabled={!value.trim()} />
+    </View>
+  );
+}
+
+function Section({ title, onOpen, children }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        {action ? (
-          <Text style={styles.sectionAction} onPress={onAction}>
-            {action} →
-          </Text>
-        ) : null}
+        {onOpen ? <Arrow onPress={onOpen} /> : null}
       </View>
       {children}
     </View>
@@ -101,53 +188,68 @@ function DeviceRow({ label, ok }) {
   return (
     <View style={styles.deviceRow}>
       <Text style={styles.deviceLabel}>{label}</Text>
-      <Text style={[styles.deviceState, { color: ok ? levelColors.MEDIUM : colors.danger }]}>
-        {ok ? 'działa' : 'wyłączone'}
-      </Text>
+      <Text style={[styles.deviceState, !ok && styles.deviceOff]}>{ok ? 'działa' : 'wyłączone'}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', height: 10, gap: 2, marginBottom: space(3) },
+  bar: { flexDirection: 'row', height: 12, gap: 3, marginBottom: space(4) },
+  barPart: { borderRadius: 6 },
   counts: { flexDirection: 'row', justifyContent: 'space-between' },
   count: { alignItems: 'flex-start' },
-  countNumber: { fontFamily: fonts.serif, fontSize: 30 },
-  countLabel: { fontFamily: fonts.mono, fontSize: 10, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  countNumber: { ...type.display, fontSize: 34, color: colors.text },
+  countGold: { color: colors.gold },
+  countZero: { color: colors.faint },
+  countLabel: { ...type.medium, fontSize: 12, color: colors.muted },
 
-  section: { marginTop: space(8) },
+  tips: { marginTop: space(8), backgroundColor: colors.surface, borderRadius: radius.lg, padding: space(5) },
+  tipsKicker: { ...type.label, color: colors.gold, marginBottom: space(3) },
+  tipText: { ...type.medium, color: colors.text, fontSize: 18, lineHeight: 26, minHeight: 78 },
+  tipDots: { flexDirection: 'row', gap: space(1.5), marginTop: space(4) },
+  tipDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lineStrong },
+  tipDotActive: { width: 18, backgroundColor: colors.gold },
+
+  prompt: {
+    borderWidth: 1.5,
+    borderColor: colors.gold,
+    borderRadius: radius.lg,
+    padding: space(5),
+    marginBottom: space(8),
+  },
+  promptTitle: { ...type.display, fontSize: 22, color: colors.text },
+  promptText: { ...type.body, color: colors.textSoft, fontSize: 15, lineHeight: 21, marginTop: space(2), marginBottom: space(4) },
+
+  section: { marginTop: space(9) },
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
-    borderBottomWidth: 1.5,
-    borderColor: colors.ink,
-    paddingBottom: space(1.5),
+    alignItems: 'center',
     marginBottom: space(3),
   },
-  sectionTitle: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: colors.ink },
-  sectionAction: { fontFamily: fonts.mono, fontSize: 12, color: colors.terracotta },
+  sectionTitle: { ...type.label, fontSize: 13, color: colors.text },
 
-  quiet: { color: colors.muted, fontStyle: 'italic', fontFamily: fonts.serif, fontSize: 15 },
-  person: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(2) },
-  personMark: { width: 4, height: 22, marginRight: space(3) },
-  personName: { flex: 1, fontSize: 17, color: colors.ink },
-  personPhone: { fontFamily: fonts.mono, fontSize: 12, color: colors.muted },
-  words: { fontFamily: fonts.serif, fontSize: 18, color: colors.ink, lineHeight: 28 },
+  quiet: { ...type.medium, color: colors.muted, fontSize: 15 },
+  person: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(2.5) },
+  personMark: { width: 4, height: 24, borderRadius: 2, marginRight: space(3) },
+  personName: { ...type.strong, flex: 1, fontSize: 18, color: colors.text },
+  personPhone: { ...type.body, fontSize: 14, color: colors.muted },
 
-  example: { marginTop: space(8), backgroundColor: colors.bottle, padding: space(5) },
-  exampleKicker: {
-    fontFamily: fonts.mono,
-    fontSize: 10,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    color: colors.terracottaSoft,
-    marginBottom: space(2),
+  words: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  word: {
+    borderWidth: 1.5,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(3.5),
+    paddingVertical: space(1.5),
   },
-  exampleText: { color: colors.paper, fontFamily: fonts.serif, fontSize: 17, lineHeight: 25 },
+  wordTop: { borderColor: colors.gold },
+  wordText: { ...type.medium, color: colors.text, fontSize: 16 },
+  wordTextTop: { color: colors.gold },
 
-  deviceRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space(2) },
-  deviceLabel: { fontSize: 15, color: colors.ink },
-  deviceState: { fontFamily: fonts.mono, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 },
-  note: { marginTop: space(3), color: colors.inkSoft, fontSize: 13, lineHeight: 19 },
+  deviceRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space(2.5) },
+  deviceLabel: { ...type.medium, fontSize: 16, color: colors.text },
+  deviceState: { ...type.strong, fontSize: 14, color: colors.textSoft },
+  deviceOff: { color: colors.gold },
+  note: { ...type.body, marginTop: space(3), color: colors.muted, fontSize: 14, lineHeight: 20 },
 });

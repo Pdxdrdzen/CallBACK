@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CallbackSensors from './modules/callback-sensors';
-import { api } from './src/api';
-import { clearSession, emailFromToken, loadSession, markSetupDone, saveToken } from './src/session';
-import { colors, fonts, space } from './src/theme';
+import { api, onSessionExpired, setTokens } from './src/api';
+import { loadSession, markSetupDone } from './src/session';
+import { colors, space, type } from './src/theme';
 import { Button, Logo, Notice, Steps } from './src/ui';
 import AuthScreen from './src/screens/AuthScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
@@ -31,50 +31,47 @@ export default function App() {
 function Main() {
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState('loading');
-  const [token, setToken] = useState(null);
   const [tab, setTab] = useState('panel');
   const [contacts, setContacts] = useState([]);
   const [keywords, setKeywords] = useState([]);
+  const [profile, setProfile] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [device, setDevice] = useState(null);
   const [events, setEvents] = useState([]);
   const scrollRef = useRef(null);
 
-  const logout = useCallback(async () => {
-    await clearSession();
-    setToken(null);
+  // Koniec sesji: wylogowanie albo refresh token odrzucony przez serwer (P1-9).
+  const resetToAuth = useCallback(() => {
     setContacts([]);
     setKeywords([]);
+    setProfile(null);
     setTab('panel');
     setPhase('auth');
   }, []);
 
-  const guard = useCallback(
-    async (action) => {
-      try {
-        return await action();
-      } catch (e) {
-        if (e.unauthorized) await logout();
-        throw e;
-      }
-    },
-    [logout],
-  );
+  const logout = useCallback(async () => {
+    await api.logout();
+    setContacts([]);
+    setKeywords([]);
+    setProfile(null);
+    setTab('panel');
+    setPhase('auth');
+  }, []);
 
-  const reload = useCallback(
-    async (currentToken = token) => {
-      if (!currentToken) return;
-      setLoadError(null);
-      try {
-        const [c, k] = await guard(() => Promise.all([api.contacts(currentToken), api.keywords(currentToken)]));
-        setContacts(c);
-        setKeywords(k);
-      } catch (e) {
-        setLoadError(e.message);
-      }
-    },
-    [token, guard],
-  );
+  // Klient API sam odświeża access token; nieważny refresh token kończy sesję przez onSessionExpired.
+  const guard = useCallback(async (action) => action(), []);
+
+  const reload = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [c, k, me] = await Promise.all([api.contacts(), api.keywords(), api.me()]);
+      setContacts(c);
+      setKeywords(k);
+      setProfile(me);
+    } catch (e) {
+      if (!e.unauthorized) setLoadError(e.message);
+    }
+  }, []);
 
   const refreshDevice = useCallback(async () => {
     try {
@@ -86,14 +83,15 @@ function Main() {
   }, []);
 
   useEffect(() => {
-    loadSession().then(({ token: saved, setupDone }) => {
-      if (!saved) {
+    onSessionExpired(resetToAuth);
+    loadSession().then(({ tokens, setupDone }) => {
+      if (!tokens) {
         setPhase('auth');
         return;
       }
-      setToken(saved);
+      setTokens(tokens);
       setPhase(setupDone ? 'app' : 'setup-contacts');
-      reload(saved);
+      reload();
     });
     refreshDevice();
     const sub = CallbackSensors.addListener('onSensorEvent', (event) => {
@@ -112,29 +110,30 @@ function Main() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [tab, phase]);
 
-  const onAuthenticated = async (newToken, isNew) => {
-    await saveToken(newToken);
-    setToken(newToken);
-    await reload(newToken);
+  const onAuthenticated = async (isNew) => {
+    await reload();
     setPhase(isNew ? 'setup-contacts' : 'app');
     if (!isNew) await markSetupDone();
   };
 
   const saveContact = async (values, id) => {
-    await guard(() => (id ? api.updateContact(token, id, values) : api.createContact(token, values)));
+    await guard(() => (id ? api.updateContact(id, values) : api.createContact(values)));
     await reload();
   };
   const deleteContact = async (id) => {
-    await guard(() => api.deleteContact(token, id));
+    await guard(() => api.deleteContact(id));
     await reload();
   };
   const addKeyword = async (word, level) => {
-    await guard(() => api.createKeyword(token, word, level));
+    await guard(() => api.createKeyword(word, level));
     await reload();
   };
   const deleteKeyword = async (id) => {
-    await guard(() => api.deleteKeyword(token, id));
+    await guard(() => api.deleteKeyword(id));
     await reload();
+  };
+  const savePhone = async (phoneNumber) => {
+    setProfile(await guard(() => api.updateMe(phoneNumber)));
   };
   const clearEvents = async () => {
     await CallbackSensors.clearEvents();
@@ -144,9 +143,9 @@ function Main() {
   if (phase === 'loading') {
     return (
       <View style={[styles.root, styles.center, { paddingTop: insets.top }]}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Logo size={36} />
-        <ActivityIndicator color={colors.terracotta} style={{ marginTop: space(6) }} />
+        <ActivityIndicator color={colors.gold} style={{ marginTop: space(6) }} />
       </View>
     );
   }
@@ -154,7 +153,7 @@ function Main() {
   if (phase === 'auth') {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <AuthScreen onAuthenticated={onAuthenticated} />
       </View>
     );
@@ -215,19 +214,20 @@ function Main() {
   } else {
     body = (
       <PanelScreen
-        email={emailFromToken(token)}
+        phone={profile ? profile.phoneNumber : undefined}
         contacts={contacts}
         keywords={keywords}
         device={device}
         onOpen={setTab}
         onLogout={logout}
+        onSavePhone={savePhone}
       />
     );
   }
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.topBar}>
         <Logo size={20} />
         {inSetup ? (
@@ -264,29 +264,29 @@ function Main() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.paper },
+  root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space(6),
-    paddingVertical: space(3),
+    paddingVertical: space(3.5),
     borderBottomWidth: 1,
     borderColor: colors.line,
   },
-  topHint: { fontFamily: fonts.mono, fontSize: 11, color: colors.muted, letterSpacing: 1 },
+  topHint: { ...type.medium, fontSize: 14, color: colors.muted },
   content: { padding: space(6), paddingBottom: space(16) },
   next: { marginTop: space(8), gap: space(2) },
   tabs: {
     flexDirection: 'row',
-    borderTopWidth: 1.5,
-    borderColor: colors.ink,
-    backgroundColor: colors.paper,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.bg,
   },
-  tab: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: space(2) },
-  tabMark: { height: 3, alignSelf: 'stretch', marginBottom: space(2.5) },
-  tabMarkActive: { backgroundColor: colors.terracotta },
-  tabText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: colors.muted },
-  tabTextActive: { color: colors.ink, fontWeight: '700' },
+  tab: { flex: 1, alignItems: 'center', paddingBottom: space(2) },
+  tabMark: { height: 3, width: 28, borderRadius: 2, marginBottom: space(3) },
+  tabMarkActive: { backgroundColor: colors.gold },
+  tabText: { ...type.medium, fontSize: 13, color: colors.muted },
+  tabTextActive: { ...type.strong, color: colors.text },
 });

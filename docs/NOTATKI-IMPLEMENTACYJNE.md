@@ -69,7 +69,7 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 - **Problem:** po dodaniu `react-native-safe-area-context` build pada w `buildCMakeDebug[arm64-v8a]`: ninja zgłasza „Filename longer than 260 characters” dla plików wygenerowanych przez codegen.
 - **Przyczyna:** repozytorium leży głęboko (`C:\Users\…\.gemini\antigravity-ide\scratch\callback-app`), a CMake dokłada do tego długie ścieżki w `app\.cxx`. Windows bez włączonych długich ścieżek ma limit 260 znaków.
-- **Rozwiązanie:** podmontować repozytorium jako dysk i budować z krótkiej ścieżki: `subst X: <ścieżka repo>`, usunąć `mobile\android\app\.cxx`, uruchomić `gradlew assembleDebug` z `X:\mobile\android`. Po buildzie `subst X: /d`. Alternatywa na stałe: przenieść repozytorium bliżej korzenia dysku albo włączyć `LongPathsEnabled` w rejestrze (zmiana systemowa, wymaga administratora).
+- **Rozwiązanie:** podmontować repozytorium jako dysk i budować z krótkiej ścieżki: `subst X: <ścieżka repo>`, usunąć `mobile\android\app\.cxx`, uruchomić `gradlew assembleDebug` z `X:\mobile\android`. Po buildzie `subst X: /d`. **Pułapka:** `npx expo prebuild` trzeba uruchamiać z prawdziwej ścieżki (`C:\…`), a z `X:` tylko Gradle. Prebuild z `X:` kończy się w codegenie błędem „this and base files have different roots”: Node rozwiązuje część ścieżek do `C:\…`, a część zostaje na `X:\…`. Alternatywa na stałe: przenieść repozytorium bliżej korzenia dysku albo włączyć `LongPathsEnabled` w rejestrze (zmiana systemowa, wymaga administratora).
 
 ### 1.12. `expo prebuild` nie może usunąć folderu `android/` – EBUSY (2026-12-07)
 
@@ -159,6 +159,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.29. Klient API z odświeżaniem tokenu w aplikacji (2026-12-12, P1-9)
+
+- **Tokeny w kliencie, nie w ekranach:** wcześniej każdy ekran przekazywał token do wywołania, a 401 od razu wylogowywał. Teraz `api.js` trzyma tokeny, a ekrany tylko wywołują funkcje. Koniec sesji (odrzucony refresh token) zgłasza jedno wywołanie zwrotne, które wraca do logowania.
+- **Kiedy odświeżać:** na minutę przed wygaśnięciem (czas z `expiresIn` przy logowaniu) i dodatkowo po 401 – telefon mógł spać, a zegar telefonu może się różnić od serwera. Ponowienie żądania po odświeżeniu jest tylko jedno, żeby nie zapętlić się przy błędzie serwera.
+- **Jedno odświeżenie naraz:** ekran główny ładuje kontakty, słowa i profil równolegle; gdyby każde żądanie odświeżało samo, serwer zobaczyłby ten sam jednorazowy refresh token kilka razy i uznał to za kradzież (P1-8, §2.24). Wszystkie żądania czekają na jedną wspólną obietnicę odświeżenia.
+- **SecureStore:** tokeny w Android Keystore, nie w zwykłej pamięci aplikacji – dostęp do pliku aplikacji (np. kopia zapasowa) nie daje tokenów.
+- **Test na telefonie:** backend na komputerze, telefon przez `adb reverse tcp:8080`; access token skrócony do 2 minut, żeby w kilka minut zobaczyć odświeżenie w bazie (zużyty token z następcą).
+- **Budowanie na Windows:** CMake nie obsługuje ścieżek dłuższych niż 260 znaków, a repo leży głęboko. Kolejność: `expo prebuild` i `gradlew generateCodegenArtifactsFromSchema` (wszystkie biblioteki) z prawdziwej ścieżki `C:\…`, potem `subst X:` na katalog repo i `gradlew app:assembleDebug` z `X:\mobilendroid`. Codegen z dysku `X:` nie działa („different roots”).
 
 ### 2.28. Nagłówki bezpieczeństwa i `/error` (2026-12-12, P2-5)
 
@@ -336,6 +345,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - **Migracja danych w Javie (V5), nie w SQL:** formatów numerów nie da się rzetelnie rozpoznać wyrażeniami w SQL, a migracja w Javie używa tej samej funkcji co aplikacja. Po normalizacji mogą powstać duplikaty („600100300” i „+48 600 100 300”). Zostaje kontakt z najmocniejszą rolą, przy remisie najstarszy, bo pomyłka w drugą stronę osłabiłaby alarm. Dopiero potem V6 zakłada `UNIQUE (user_id, phone_number)`. Logika scalania (`plan`) jest czystą funkcją z testami.
 - Błąd numeru i duplikat zwracają `fields.phoneNumber` (`InvalidFieldException`), więc aplikacja pokazuje komunikat pod polem.
 - **Do pracy:** rozdział o modelu danych; przykład, dlaczego normalizacja jest warunkiem poprawnej klasyfikacji (scenariusz S1 nie działa bez niej).
+
+### 2.11. Druga wersja wyglądu: fiolet, biel, złoto (2026-12-07)
+
+- Pierwsza wersja (papier, zieleń, terakota, szeryf) wyglądała staroświecko. Nowa: tło royal purple `#3A1A78`, biały tekst, akcent sun gold `#FFC23D`, bez gradientów i cieni.
+- **Poziomy bez tęczy:** zamiast pięciu kolorów (czerwień, bursztyn, oliwka…) jedna skala jasności w dwóch barwach – złote wypełnienie, złoty kontur, biały kontur, przygaszony, prawie niewidoczny. Ważność czyta się z „głośności” elementu, a interfejs nie zamienia się w kolorowankę.
+- **Font Bricolage Grotesque** (OFL) zamiast systemowego: wyrazisty, a nie z listy domyślnych (Inter, Geist, Space Grotesk). Wbudowany przez plugin `expo-font` w `app.json` (definicja rodziny z grubościami), więc nie ma ładowania w czasie działania ani migania tekstu przy starcie. Koszt: każda zmiana fontu wymaga nowego buildu APK.
+- **Podpowiedzi zamiast jednego przykładu:** karta „Jak to działa” krąży po przykładach zbudowanych z danych użytkownika i po ogólnych skutkach ustawień, z płynnym przejściem (`Animated`, natywny sterownik). Uczy modelu priorytetów bez ekranu pomocy.
+- **Do pracy:** rozdział o interfejsie – uzasadnienie kodowania poziomu intensywnością zamiast barwą (czytelność, dostępność dla osób z zaburzeniami widzenia barw).
 
 ### 2.10. Numer telefonu właściciela konta (2026-12-07)
 

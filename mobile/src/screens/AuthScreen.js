@@ -1,27 +1,32 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api';
-import { colors, fonts, space } from '../theme';
+import { colors, space, type } from '../theme';
 import { Button, Field, Logo, Notice } from '../ui';
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [fields, setFields] = useState({});
 
   const isLogin = mode === 'login';
+  const ready = email && password && (isLogin || phone.trim());
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     setFields({});
     try {
-      const call = isLogin ? api.login : api.register;
-      const { accessToken } = await call(email.trim(), password);
-      await onAuthenticated(accessToken, !isLogin);
+      if (isLogin) {
+        await api.login(email.trim(), password);
+      } else {
+        await api.register(email.trim(), password, phone.trim());
+      }
+      await onAuthenticated(!isLogin);
     } catch (e) {
       setError(e.message);
       setFields(e.fields ?? {});
@@ -34,7 +39,7 @@ export default function AuthScreen({ onAuthenticated }) {
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
-          <Logo size={44} tagline />
+          <Logo size={46} tagline />
         </View>
 
         <Text style={styles.mode}>{isLogin ? 'Logowanie' : 'Nowe konto'}</Text>
@@ -51,6 +56,17 @@ export default function AuthScreen({ onAuthenticated }) {
           placeholder="ty@przyklad.pl"
           error={fields.email}
         />
+        {isLogin ? null : (
+          <Field
+            label="Twój numer telefonu"
+            value={phone}
+            onChangeText={setPhone}
+            autoComplete="tel"
+            keyboardType="phone-pad"
+            placeholder="+48 600 000 000"
+            error={fields.phoneNumber}
+          />
+        )}
         <Field
           label="Hasło"
           value={password}
@@ -65,7 +81,7 @@ export default function AuthScreen({ onAuthenticated }) {
           label={isLogin ? 'Zaloguj' : 'Załóż konto'}
           onPress={submit}
           busy={busy}
-          disabled={!email || !password}
+          disabled={!ready}
           style={styles.submit}
         />
         <Button
@@ -86,13 +102,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, justifyContent: 'center', padding: space(7) },
   brand: { marginBottom: space(14) },
-  mode: {
-    fontFamily: fonts.mono,
-    fontSize: 12,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    color: colors.terracotta,
-    marginBottom: space(5),
-  },
+  mode: { ...type.label, color: colors.gold, marginBottom: space(5) },
   submit: { marginTop: space(4), marginBottom: space(2) },
 });
