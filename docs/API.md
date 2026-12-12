@@ -15,7 +15,16 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 **Rejestracja**
 * **URL:** `POST /api/v1/auth/register`
 * **Body:** `{"email": "jan@example.com", "password": "min8znakow", "phoneNumber": "+48 600 100 200"}` – numer wymagany od migracji V4, walidacja jak w kontaktach.
-* **Response (200):** `{"accessToken": "..."}`
+* **Response (200):** para tokenów jak przy logowaniu (niżej).
+
+**Tokeny (od 2026-12-12, P1-8).** Rejestracja, logowanie i odświeżenie zwracają:
+`{"accessToken": "eyJ...", "refreshToken": "q3Xv...", "tokenType": "Bearer", "expiresIn": 900, "refreshExpiresIn": 2592000}`
+* `accessToken` – JWT do nagłówka `Authorization: Bearer …`, ważny 15 min (`expiresIn` w sekundach).
+* `refreshToken` – ważny 30 dni, **jednorazowy**: służy tylko do odświeżenia i nie działa jako access token.
+* **Odświeżenie:** `POST /api/v1/auth/refresh` z `{"refreshToken": "..."}` → nowa para; stary refresh token przestaje działać. Aplikacja powinna zapisać nowy refresh token przed kolejnym użyciem.
+* **Ponowne użycie zużytego refresh tokenu** (np. skopiowanego) unieważnia wszystkie tokeny z tego logowania → `401`, trzeba się zalogować ponownie. Inne urządzenia (osobne logowania) działają dalej.
+* **Wylogowanie:** `POST /api/v1/auth/logout` z `{"refreshToken": "..."}` → `204`; działa też dla nieznanego tokenu. Access token wygasa sam po najwyżej 15 min.
+* **Błędy:** nieznany, wygasły lub zużyty refresh token → `401` `{"message": "Sesja wygasła. Zaloguj się ponownie."}`; brak pola → `400` z `fields.refreshToken`.
 
 **Profil zalogowanego użytkownika**
 * `GET /api/v1/users/me` → `{"email": "jan@example.com", "phoneNumber": "+48600100200", "keywordsFromUnknownNumbers": false}` (`phoneNumber` = `null` dla kont sprzed V4; numer w formacie E.164)
@@ -29,8 +38,8 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 | Kod | Kiedy |
 |---|---|
 | 400 | niepoprawne dane: walidacja, zły format numeru, słowo bez liter i cyfr, nieczytelny JSON |
-| 401 | logowanie: zły e-mail lub hasło (ten sam komunikat w obu przypadkach) |
-| 403 | brak lub nieważny token |
+| 401 | logowanie: zły e-mail lub hasło (ten sam komunikat w obu przypadkach); brak, wygasły lub nieważny access token (od P1-8 – wcześniej 403; nagłówek `WWW-Authenticate: Bearer`) → odśwież token; nieważny refresh token → zaloguj ponownie |
+| 403 | zarezerwowane: zalogowany, ale bez dostępu (obecnie nieużywane) |
 | 404 | brak rekordu albo rekord innego użytkownika (ten sam komunikat – API nie zdradza, że cudzy rekord istnieje); nieistniejący adres |
 | 405 | metoda HTTP nieobsługiwana pod adresem (nagłówek `Allow`) |
 | 409 | duplikat: e-mail przy rejestracji (`fields.email`), numer w kontaktach (`fields.phoneNumber`), słowo kluczowe (`fields.keyword`) |
@@ -213,7 +222,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **`status`:** `PROCESSED` – nowe zdarzenie; `DUPLICATE` – to `eventId` było już przyjęte, odpowiedź zawiera wynik z pierwszego przyjęcia, a push nie jest wysyłany drugi raz. Telefon może więc bezpiecznie ponawiać wysyłkę. `MERGED` – to samo nieodebrane połączenie co wcześniejsze zdarzenie (patrz niżej): zdarzenie jest zapisane, ale bez pusha i przypomnienia; `priority`/`score` są tamtego zdarzenia, a `mergedIntoEventId` wskazuje jego `eventId`.
 * **SMS operatora o nieodebranym połączeniu (od 2026-12-12, P1-14):** SMS typu „Numer 600100300 dzwonil do Ciebie… ale nie nagral wiadomosci” przychodzi z numerem dzwoniącego jako nadawcą. Serwer rozpoznaje go po zwrocie operatora **i** numerze nadawcy w treści (`missedCallNotice: true`) i liczy jak nieodebrane połączenie – bez słów kluczowych. Jeśli w oknie ±2 min (`callback.missed-call-merge.window`) jest już nieodebrane połączenie albo SMS operatora od tego samego numeru, nowe zdarzenie dostaje `MERGED`. Kolejność nie ma znaczenia. Dwa prawdziwe nieodebrane połączenia nie są łączone. Zwykły SMS („dzwoniłam do ciebie”) bez numeru nadawcy w treści nie jest rozpoznawany jako SMS operatora.
 * **Typy:** `SMS` i `MISSED_CALL` dostają priorytet i push. `ANSWERED_CALL` i `OUTGOING_CALL` są tylko zapisywane (posłużą do zamykania przypomnień) – `priority` i `score` mają wartość `null`.
-* **Błędy:** brak `eventId`, `type` lub `occurredAt` → `400` z `fields`; nieznany `type` → `400`; brak lub nieważny token → `403`.
+* **Błędy:** brak `eventId`, `type` lub `occurredAt` → `400` z `fields`; nieznany `type` → `400`; brak lub nieważny token → `401`.
 ## 4. Przypomnienia (P1-2, od 2026-12-12)
 
 Zdarzenie CRITICAL albo HIGH otwiera przypomnienie dla osoby; kolejne zdarzenia CRITICAL/HIGH od tej samej osoby dołączają do niego (najwyżej jedno otwarte przypomnienie na osobę, READAI §8.4). Monitor wysyła push z przypomnieniem co 5 min (CRITICAL) albo co 30 min (HIGH); HIGH wygasa po 12 h. Wartości są w konfiguracji `callback.reminders.*`.

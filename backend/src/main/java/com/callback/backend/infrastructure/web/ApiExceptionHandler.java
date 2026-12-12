@@ -3,6 +3,7 @@ package com.callback.backend.infrastructure.web;
 import com.callback.backend.common.exception.ConflictException;
 import com.callback.backend.common.exception.InvalidCredentialsException;
 import com.callback.backend.common.exception.InvalidFieldException;
+import com.callback.backend.common.exception.InvalidRefreshTokenException;
 import com.callback.backend.common.exception.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -90,6 +91,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiError.of(ex.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidRefreshToken(InvalidRefreshTokenException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiError.of(ex.getMessage()));
     }
 

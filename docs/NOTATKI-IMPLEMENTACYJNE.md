@@ -160,6 +160,16 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.24. Refresh tokeny z rotacją (2026-12-12, P1-8)
+
+- **Dlaczego:** telefon wysyła zdarzenia w tle przez całą dobę. Access token ważny 24 h oznaczał albo przerwę w działaniu co dobę, albo trzymanie hasła w aplikacji. Długi access token jest też groźny – JWT nie da się odwołać przed wygaśnięciem.
+- **Krótki JWT + długi refresh token:** access token (JWT, bez stanu na serwerze) żyje 15 min; refresh token (30 dni) jest w bazie, więc można go odwołać. To standard OAuth 2.0 (RFC 6749 §1.5, rotacja wg OAuth 2.0 Security BCP).
+- **Refresh token losowy, nie JWT:** 256 bitów z `SecureRandom`, w bazie tylko skrót SHA-256 (jak hasło, ale bez soli i BCrypt – token ma pełną entropię, więc słownik nie pomoże, a SHA-256 jest szybki przy każdym odświeżeniu).
+- **Rotacja i wykrywanie kradzieży:** każde odświeżenie zużywa token. Tokeny z jednego logowania tworzą rodzinę; użycie zużytego tokenu znaczy, że istnieją dwie kopie – serwer nie wie, która jest prawdziwa, więc unieważnia całą rodzinę. Unieważnienie musi przetrwać wyjątek 401, stąd `noRollbackFor` i brak zewnętrznej transakcji w `AuthServiceImpl.refresh` (inaczej rollback cofnąłby unieważnienie – pułapka podobna do §1.19).
+- **Wyścig:** wiersz tokenu jest blokowany (`PESSIMISTIC_WRITE`), więc dwa równoczesne odświeżenia tym samym tokenem nie dadzą dwóch par – drugie zobaczy zużyty token i unieważni rodzinę. Koszt: aplikacja nie może odświeżać równolegle (np. dwa żądania naraz po 401) – musi mieć jedno odświeżenie naraz (do zrobienia w P1-9).
+- **401 zamiast 403:** wcześniej brak tokenu dawał 403 (domyślne zachowanie Spring Security bez formularza logowania). 401 jest właściwy dla „nie wiem, kim jesteś” i jest sygnałem dla aplikacji, żeby odświeżyła token.
+- **Wylogowanie** unieważnia rodzinę (to urządzenie), nie wszystkie sesje użytkownika. Access token działa do wygaśnięcia (do 15 min) – świadomy kompromis bezstanowego JWT.
+
 ### 2.23. Reguły powiadomień per poziom (2026-12-12, P1-6)
 
 - **Reguła dla każdego poziomu, a nie „od poziomu”:** tabela z V1 miała `min_priority` (jedna reguła dla „od HIGH w górę”), a READAI §8.1 opisuje dźwięk, wibrację i DND osobno dla CRITICAL, HIGH, MEDIUM i LOW. Tabela była nieużywana, więc V12 tworzy ją od nowa z `UNIQUE (user_id, level)`.

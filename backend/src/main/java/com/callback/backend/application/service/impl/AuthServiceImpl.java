@@ -1,5 +1,6 @@
 package com.callback.backend.application.service.impl;
 
+import com.callback.backend.application.auth.RefreshTokenService;
 import com.callback.backend.application.dto.AuthResponse;
 import com.callback.backend.application.dto.LoginRequest;
 import com.callback.backend.application.dto.RegisterRequest;
@@ -23,6 +24,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserJpaRepository userJpaRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     @Override
     @Transactional
@@ -44,11 +46,11 @@ public class AuthServiceImpl implements AuthService {
         userJpaRepository.save(user);
 
 
-        String jwtToken = jwtService.generateToken(user);
-        return new AuthResponse(jwtToken);
+        return tokensFor(user, refreshTokenService.issue(user));
     }
 
     @Override
+    @Transactional
     public AuthResponse login(LoginRequest request) {
 
         UserEntity user = userJpaRepository.findByEmail(request.email())
@@ -60,7 +62,24 @@ public class AuthServiceImpl implements AuthService {
         }
 
 
-        String jwtToken = jwtService.generateToken(user);
-        return new AuthResponse(jwtToken);
+        return tokensFor(user, refreshTokenService.issue(user));
+    }
+
+    // Bez @Transactional: rotate() ma własną transakcję z noRollbackFor; zewnętrzna transakcja
+    // wycofałaby unieważnienie rodziny po wykryciu ponownego użycia tokenu.
+    @Override
+    public AuthResponse refresh(String refreshToken) {
+        RefreshTokenService.Issued issued = refreshTokenService.rotate(refreshToken);
+        return tokensFor(issued.user(), issued.token());
+    }
+
+    @Override
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
+    }
+
+    private AuthResponse tokensFor(UserEntity user, String refreshToken) {
+        return new AuthResponse(jwtService.generateToken(user), refreshToken, "Bearer",
+                jwtService.expirationSeconds(), refreshTokenService.ttlSeconds());
     }
 }
