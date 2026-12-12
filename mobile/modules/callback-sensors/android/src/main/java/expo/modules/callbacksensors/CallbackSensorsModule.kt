@@ -6,9 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import android.provider.Telephony
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -42,8 +40,6 @@ class CallbackSensorsModule : Module() {
         "receiveSms" to isGranted(ctx, Manifest.permission.RECEIVE_SMS),
         "readPhoneState" to isGranted(ctx, Manifest.permission.READ_PHONE_STATE),
         "readCallLog" to isGranted(ctx, Manifest.permission.READ_CALL_LOG),
-        "notificationListenerEnabled" to
-          NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName),
         "callScreeningRoleAvailable" to callScreeningRole(ctx)?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING),
         "callScreeningRoleHeld" to callScreeningRole(ctx)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
       )
@@ -55,10 +51,6 @@ class CallbackSensorsModule : Module() {
 
     AsyncFunction("clearEvents") {
       SensorEventStore.clear(context)
-    }
-
-    Function("openNotificationListenerSettings") {
-      launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 
     Function("requestCallScreeningRole") {
