@@ -160,6 +160,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.30. Połączenia z rejestru połączeń, bez odczytu powiadomień (2026-12-12, P0-2)
+
+- **Dlaczego rejestr:** na MIUI broadcast stanu połączenia nie podaje numeru, a Call Screening nie wie, jak połączenie się skończyło. Ostatni wpis rejestru po IDLE daje numer, typ i czas trwania naraz, a do tego połączenia wychodzące, których żadne inne źródło nie widzi. Typ (nie czas) decyduje o „nieodebranym” – MIUI wpisuje przy nieodebranym czas dzwonienia.
+- **Kiedy czytać:** system dopisuje wpis chwilę po IDLE, więc odczyt jest opóźniony (1,5 s) i ponawiany (2 s, 3 s). `goAsync()` utrzymuje odbiornik przy życiu, łącznie poniżej limitu 10 s. Wpis starszy niż 10 min od końca połączenia jest pomijany (to poprzednie połączenie).
+- **Raz na wpis:** IDLE przychodzi zwykle dwa razy; `_ID` ostatnio zgłoszonego wpisu leży w `SharedPreferences`, więc drugi odczyt nic nie zgłasza.
+- **Zastrzeżony numer:** `NUMBER_PRESENTATION ≠ ALLOWED` lub pusty numer → `sender = null` (serwer traktuje jak nieznany, READAI §7.2).
+- **Co usunięte i dlaczego:** odczyt powiadomień (D) zmieniał treść SMS-ów (grupowanie MIUI) i nie działał po zabiciu procesu; RCB jest poza zakresem. Mniej uprawnień = prostsze uzasadnienie w pracy.
+- **Call Screening zostaje** nie tylko dla numeru: system telefonii wiąże tę usługę i przy okazji podnosi proces aplikacji (test 2026-12-12 – sekundę po usunięciu z ostatnich), z czego korzysta też odbiornik SMS.
+
 ### 2.29. Klient API z odświeżaniem tokenu w aplikacji (2026-12-12, P1-9)
 
 - **Tokeny w kliencie, nie w ekranach:** wcześniej każdy ekran przekazywał token do wywołania, a 401 od razu wylogowywał. Teraz `api.js` trzyma tokeny, a ekrany tylko wywołują funkcje. Koniec sesji (odrzucony refresh token) zgłasza jedno wywołanie zwrotne, które wraca do logowania.

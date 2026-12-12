@@ -11,7 +11,7 @@ import java.util.UUID
  * Wspólny dziennik zdarzeń dla wszystkich źródeł (odbiorniki, usługi, moduł JS).
  *
  * Zdarzenia są zapisywane do pliku w katalogu prywatnym aplikacji, bo usługi systemowe
- * (NotificationListener, CallScreening) działają także wtedy, gdy warstwa JS nie jest uruchomiona.
+ * (odbiorniki SMS i stanu połączeń, CallScreening) działają także wtedy, gdy warstwa JS nie jest uruchomiona.
  * Po otwarciu aplikacji ekran testowy odczytuje historię przez getRecentEvents().
  */
 object SensorEventStore {

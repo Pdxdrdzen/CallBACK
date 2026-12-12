@@ -1,20 +1,16 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-export type SensorEventKind =
-  | 'SMS'
-  | 'CALL'
-  | 'CALL_STATE'
-  | 'EMERGENCY_ALERT'
-  | 'SMS_NOTIFICATION'
-  | 'CALL_NOTIFICATION'
-  | 'OTHER';
+// P0-2: źródła A (SMS), B (stan połączenia + rejestr połączeń), C (Call Screening).
+export type SensorEventKind = 'SMS' | 'CALL' | 'CALL_STATE' | 'CALL_LOG';
 
 export type SensorEventSource =
   | 'SMS_RECEIVED_BROADCAST'
   | 'PHONE_STATE_BROADCAST'
   | 'CALL_SCREENING_SERVICE'
-  | 'CELL_BROADCAST_BROADCAST'
-  | 'NOTIFICATION_LISTENER';
+  | 'CALL_LOG';
+
+/** Typ połączenia z rejestru (extras.callType przy kind = 'CALL_LOG'). */
+export type CallLogType = 'INCOMING' | 'OUTGOING' | 'MISSED' | 'REJECTED' | 'BLOCKED' | 'VOICEMAIL' | string;
 
 export type SensorEvent = {
   id: string;
@@ -34,7 +30,6 @@ export type SensorStatus = {
   receiveSms: boolean;
   readPhoneState: boolean;
   readCallLog: boolean;
-  notificationListenerEnabled: boolean;
   callScreeningRoleAvailable: boolean | null;
   callScreeningRoleHeld: boolean | null;
 };
@@ -47,7 +42,6 @@ declare class CallbackSensorsNativeModule extends NativeModule<CallbackSensorsEv
   getStatus(): SensorStatus;
   getRecentEvents(): Promise<SensorEvent[]>;
   clearEvents(): Promise<void>;
-  openNotificationListenerSettings(): void;
   requestCallScreeningRole(): boolean;
 }
 

@@ -13,13 +13,21 @@ const KIND_LABELS = {
   SMS: 'SMS',
   CALL: 'połączenie',
   CALL_STATE: 'stan połączenia',
-  SMS_NOTIFICATION: 'powiadomienie SMS',
-  CALL_NOTIFICATION: 'powiadomienie o połączeniu',
-  EMERGENCY_ALERT: 'alert',
+  CALL_LOG: 'rejestr połączeń',
+};
+
+const CALL_TYPES = {
+  INCOMING: 'odebrane',
+  OUTGOING: 'wychodzące',
+  MISSED: 'nieodebrane',
+  REJECTED: 'odrzucone',
+  BLOCKED: 'zablokowane',
+  VOICEMAIL: 'poczta głosowa',
 };
 
 export default function SensorsScreen({ device, events, onRefresh, onClear }) {
-  const visible = events.filter((e) => e.kind !== 'OTHER');
+  // Wpisy ze starych źródeł (powiadomienia, RCB – usunięte w P0-2) mogą zostać w pliku zdarzeń.
+  const visible = events.filter((e) => KIND_LABELS[e.kind]);
 
   return (
     <View>
@@ -66,11 +74,22 @@ export default function SensorsScreen({ device, events, onRefresh, onClear }) {
   );
 }
 
+// Brak numeru znaczy co innego w zależności od źródła: stan połączenia (B) na MIUI nigdy go nie podaje,
+// a w rejestrze połączeń brak numeru to numer zastrzeżony lub nieznany.
+function senderFallback(event) {
+  if (event.kind === 'CALL_STATE' || event.source === 'PHONE_STATE_BROADCAST') return 'bez numeru';
+  if (event.extras?.presentation === 'RESTRICTED') return 'numer zastrzeżony';
+  return 'numer ukryty';
+}
+
 function EventRow({ event }) {
   const time = new Date(event.timestamp).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const isSms = event.kind === 'SMS';
-  const color = levelTone(isSms || event.kind === 'CALL' ? 'HIGH' : 'LOW').accent;
-  const state = event.extras?.state;
+  const color = levelTone(isSms || event.kind === 'CALL' || event.kind === 'CALL_LOG' ? 'HIGH' : 'LOW').accent;
+  const callType = event.extras?.callType;
+  const state = callType
+    ? `${CALL_TYPES[callType] ?? callType}, ${event.extras?.durationSec ?? 0} s`
+    : event.extras?.state;
   return (
     <View style={styles.event}>
       <View style={[styles.eventMark, { backgroundColor: color }]} />
@@ -79,7 +98,7 @@ function EventRow({ event }) {
           {time} · {KIND_LABELS[event.kind] ?? event.kind}
           {state ? ` · ${state}` : ''}
         </Text>
-        <Text style={styles.eventSender}>{event.sender ?? 'numer ukryty'}</Text>
+        <Text style={styles.eventSender}>{event.sender ?? senderFallback(event)}</Text>
         {event.content ? <Text style={styles.eventContent}>{event.content}</Text> : null}
       </View>
     </View>
