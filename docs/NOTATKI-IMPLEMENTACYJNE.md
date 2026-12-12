@@ -160,6 +160,14 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.27. Filtr JWT sprawdza konto, `userId` w tokenie (2026-12-12, P2-3)
+
+- **Problem:** filtr ufał samemu podpisowi – token usuniętego (albo zablokowanego w przyszłości) konta działał do wygaśnięcia, a przy starym 24-godzinnym tokenie to była cała doba.
+- **Rozwiązanie:** filtr przy każdym żądaniu sprawdza, czy użytkownik istnieje. Żeby to było tanie, subject tokenu to id (klucz główny), a zapytanie zwraca od razu `UserPrincipal` (projekcja JPQL `select new …`, bez ładowania encji). Koszt: jedno zapytanie po indeksie PK na żądanie – pomijalne wobec reszty obsługi żądania.
+- **Kompromis bezstanowego JWT, który zostaje:** zmiana danych konta (np. rola) działa od razu, bo principal jest z bazy, a nie z tokenu; ale tokenu nie da się odwołać inaczej niż usuwając konto – do tego służy krótki czas życia (P1-8).
+- **Zgodność:** `Principal.getName()` zwraca e-mail (z bazy, nie z tokenu), więc serwisy szukające użytkownika po e-mailu działają bez zmian. Przejście serwisów na `userId` z `UserPrincipal` to osobna, mechaniczna zmiana – odłożona (P3).
+- **Stare tokeny** (subject = e-mail) są odrzucane: przy 15-minutowym tokenie i refresh tokenach aplikacja po prostu odświeży token.
+
 ### 2.26. Logowanie w stałym czasie i e-maile małymi literami (2026-12-12, P2-2, P2-4)
 
 - **Atak czasowy:** komunikat błędu był ten sam dla złego hasła i nieznanego e-maila (P1-7), ale czas nie – BCrypt (koszt 12) liczył się tylko dla istniejącego konta, więc nieznany e-mail dostawał odpowiedź ok. 0,25 s szybciej. Po czasie dało się ustalić, które adresy mają konto (enumeracja kont). Teraz nieznany e-mail jest porównywany z hashem-atrapą liczonym przy starcie tym samym koderem (ten sam koszt). Test mierzy oba czasy; dokładny pomiar do pracy można zrobić na PostgreSQL.
