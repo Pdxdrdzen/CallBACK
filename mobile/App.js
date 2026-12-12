@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CallbackSensors from './modules/callback-sensors';
-import { api } from './src/api';
-import { clearSession, loadSession, markSetupDone, saveToken } from './src/session';
+import { api, onSessionExpired, setTokens } from './src/api';
+import { loadSession, markSetupDone } from './src/session';
 import { colors, space, type } from './src/theme';
 import { Button, Logo, Notice, Steps } from './src/ui';
 import AuthScreen from './src/screens/AuthScreen';
@@ -31,7 +31,6 @@ export default function App() {
 function Main() {
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState('loading');
-  const [token, setToken] = useState(null);
   const [tab, setTab] = useState('panel');
   const [contacts, setContacts] = useState([]);
   const [keywords, setKeywords] = useState([]);
@@ -41,9 +40,8 @@ function Main() {
   const [events, setEvents] = useState([]);
   const scrollRef = useRef(null);
 
-  const logout = useCallback(async () => {
-    await clearSession();
-    setToken(null);
+  // Koniec sesji: wylogowanie albo refresh token odrzucony przez serwer (P1-9).
+  const resetToAuth = useCallback(() => {
     setContacts([]);
     setKeywords([]);
     setProfile(null);
@@ -51,35 +49,29 @@ function Main() {
     setPhase('auth');
   }, []);
 
-  const guard = useCallback(
-    async (action) => {
-      try {
-        return await action();
-      } catch (e) {
-        if (e.unauthorized) await logout();
-        throw e;
-      }
-    },
-    [logout],
-  );
+  const logout = useCallback(async () => {
+    await api.logout();
+    setContacts([]);
+    setKeywords([]);
+    setProfile(null);
+    setTab('panel');
+    setPhase('auth');
+  }, []);
 
-  const reload = useCallback(
-    async (currentToken = token) => {
-      if (!currentToken) return;
-      setLoadError(null);
-      try {
-        const [c, k, me] = await guard(() =>
-          Promise.all([api.contacts(currentToken), api.keywords(currentToken), api.me(currentToken)]),
-        );
-        setContacts(c);
-        setKeywords(k);
-        setProfile(me);
-      } catch (e) {
-        setLoadError(e.message);
-      }
-    },
-    [token, guard],
-  );
+  // Klient API sam odświeża access token; nieważny refresh token kończy sesję przez onSessionExpired.
+  const guard = useCallback(async (action) => action(), []);
+
+  const reload = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [c, k, me] = await Promise.all([api.contacts(), api.keywords(), api.me()]);
+      setContacts(c);
+      setKeywords(k);
+      setProfile(me);
+    } catch (e) {
+      if (!e.unauthorized) setLoadError(e.message);
+    }
+  }, []);
 
   const refreshDevice = useCallback(async () => {
     try {
@@ -91,14 +83,15 @@ function Main() {
   }, []);
 
   useEffect(() => {
-    loadSession().then(({ token: saved, setupDone }) => {
-      if (!saved) {
+    onSessionExpired(resetToAuth);
+    loadSession().then(({ tokens, setupDone }) => {
+      if (!tokens) {
         setPhase('auth');
         return;
       }
-      setToken(saved);
+      setTokens(tokens);
       setPhase(setupDone ? 'app' : 'setup-contacts');
-      reload(saved);
+      reload();
     });
     refreshDevice();
     const sub = CallbackSensors.addListener('onSensorEvent', (event) => {
@@ -117,32 +110,30 @@ function Main() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [tab, phase]);
 
-  const onAuthenticated = async (newToken, isNew) => {
-    await saveToken(newToken);
-    setToken(newToken);
-    await reload(newToken);
+  const onAuthenticated = async (isNew) => {
+    await reload();
     setPhase(isNew ? 'setup-contacts' : 'app');
     if (!isNew) await markSetupDone();
   };
 
   const saveContact = async (values, id) => {
-    await guard(() => (id ? api.updateContact(token, id, values) : api.createContact(token, values)));
+    await guard(() => (id ? api.updateContact(id, values) : api.createContact(values)));
     await reload();
   };
   const deleteContact = async (id) => {
-    await guard(() => api.deleteContact(token, id));
+    await guard(() => api.deleteContact(id));
     await reload();
   };
   const addKeyword = async (word, level) => {
-    await guard(() => api.createKeyword(token, word, level));
+    await guard(() => api.createKeyword(word, level));
     await reload();
   };
   const deleteKeyword = async (id) => {
-    await guard(() => api.deleteKeyword(token, id));
+    await guard(() => api.deleteKeyword(id));
     await reload();
   };
   const savePhone = async (phoneNumber) => {
-    setProfile(await guard(() => api.updateMe(token, phoneNumber)));
+    setProfile(await guard(() => api.updateMe(phoneNumber)));
   };
   const clearEvents = async () => {
     await CallbackSensors.clearEvents();

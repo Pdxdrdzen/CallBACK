@@ -21,10 +21,12 @@ export default function AuthScreen({ onAuthenticated }) {
     setError(null);
     setFields({});
     try {
-      const { accessToken } = isLogin
-        ? await api.login(email.trim(), password)
-        : await api.register(email.trim(), password, phone.trim());
-      await onAuthenticated(accessToken, !isLogin);
+      if (isLogin) {
+        await api.login(email.trim(), password);
+      } else {
+        await api.register(email.trim(), password, phone.trim());
+      }
+      await onAuthenticated(!isLogin);
     } catch (e) {
       setError(e.message);
       setFields(e.fields ?? {});

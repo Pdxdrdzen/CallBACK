@@ -160,6 +160,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.29. Klient API z odświeżaniem tokenu w aplikacji (2026-12-12, P1-9)
+
+- **Tokeny w kliencie, nie w ekranach:** wcześniej każdy ekran przekazywał token do wywołania, a 401 od razu wylogowywał. Teraz `api.js` trzyma tokeny, a ekrany tylko wywołują funkcje. Koniec sesji (odrzucony refresh token) zgłasza jedno wywołanie zwrotne, które wraca do logowania.
+- **Kiedy odświeżać:** na minutę przed wygaśnięciem (czas z `expiresIn` przy logowaniu) i dodatkowo po 401 – telefon mógł spać, a zegar telefonu może się różnić od serwera. Ponowienie żądania po odświeżeniu jest tylko jedno, żeby nie zapętlić się przy błędzie serwera.
+- **Jedno odświeżenie naraz:** ekran główny ładuje kontakty, słowa i profil równolegle; gdyby każde żądanie odświeżało samo, serwer zobaczyłby ten sam jednorazowy refresh token kilka razy i uznał to za kradzież (P1-8, §2.24). Wszystkie żądania czekają na jedną wspólną obietnicę odświeżenia.
+- **SecureStore:** tokeny w Android Keystore, nie w zwykłej pamięci aplikacji – dostęp do pliku aplikacji (np. kopia zapasowa) nie daje tokenów.
+- **Test na telefonie:** backend na komputerze, telefon przez `adb reverse tcp:8080`; access token skrócony do 2 minut, żeby w kilka minut zobaczyć odświeżenie w bazie (zużyty token z następcą).
+- **Budowanie na Windows:** CMake nie obsługuje ścieżek dłuższych niż 260 znaków, a repo leży głęboko. Kolejność: `expo prebuild` i `gradlew generateCodegenArtifactsFromSchema` (wszystkie biblioteki) z prawdziwej ścieżki `C:\…`, potem `subst X:` na katalog repo i `gradlew app:assembleDebug` z `X:\mobilendroid`. Codegen z dysku `X:` nie działa („different roots”).
+
 ### 2.28. Nagłówki bezpieczeństwa i `/error` (2026-12-12, P2-5)
 
 - **Po co nagłówki w API dla aplikacji mobilnej:** telefon ich nie potrzebuje, ale API jest dostępne też z przeglądarki (np. ktoś otworzy adres). `nosniff` blokuje interpretację JSON jako skryptu, `X-Frame-Options`/`frame-ancestors` – osadzanie w ramce (clickjacking), CSP `default-src 'none'` – ładowanie czegokolwiek, `Referrer-Policy` – wyciek adresu z parametrami. To tani zestaw z rekomendacji OWASP dla REST API.
