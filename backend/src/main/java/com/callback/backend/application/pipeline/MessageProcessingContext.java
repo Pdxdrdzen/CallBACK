@@ -30,6 +30,26 @@ public class MessageProcessingContext {
     private int priorityScore = 0;
     private PriorityLevel finalPriorityLevel;
 
+    /** SMS operatora „X dzwonił do Ciebie” – liczony jak nieodebrane połączenie (P1-14). */
+    private boolean missedCallNotice;
+
+    /** Wcześniejsze zdarzenie, do którego to dołączono (to samo nieodebrane połączenie); wtedy bez priorytetu i pusha. */
+    private IncomingMessageEntity mergedInto;
+
     /** Zapisane zdarzenie (ustawia krok Outbox), potrzebne krokom po nim. */
     private IncomingMessageEntity savedMessage;
+
+    public boolean isMerged() {
+        return mergedInto != null;
+    }
+
+    /** Typ do klasyfikacji i liczników: SMS operatora liczy się jak nieodebrane połączenie. */
+    public EventType getEffectiveType() {
+        return missedCallNotice ? EventType.MISSED_CALL : eventType;
+    }
+
+    /** Czy zdarzenie dostaje priorytet, push i przypomnienie. */
+    public boolean isPrioritized() {
+        return eventType.isClassified() && !isMerged();
+    }
 }

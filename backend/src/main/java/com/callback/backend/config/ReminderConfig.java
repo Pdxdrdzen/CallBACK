@@ -8,7 +8,7 @@ import java.time.Clock;
 
 /** Parametry przypomnień i zegar (wstrzykiwany, żeby testy mogły sprawdzać upływ czasu). */
 @Configuration
-@EnableConfigurationProperties(ReminderProperties.class)
+@EnableConfigurationProperties({ReminderProperties.class, MissedCallMergeProperties.class})
 public class ReminderConfig {
 
     @Bean

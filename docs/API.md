@@ -205,10 +205,13 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
   "status": "PROCESSED",
   "type": "SMS",
   "priority": "CRITICAL",
-  "score": 80
+  "score": 80,
+  "missedCallNotice": false,
+  "mergedIntoEventId": null
 }
 ```
-* **`status`:** `PROCESSED` – nowe zdarzenie; `DUPLICATE` – to `eventId` było już przyjęte, odpowiedź zawiera wynik z pierwszego przyjęcia, a push nie jest wysyłany drugi raz. Telefon może więc bezpiecznie ponawiać wysyłkę.
+* **`status`:** `PROCESSED` – nowe zdarzenie; `DUPLICATE` – to `eventId` było już przyjęte, odpowiedź zawiera wynik z pierwszego przyjęcia, a push nie jest wysyłany drugi raz. Telefon może więc bezpiecznie ponawiać wysyłkę. `MERGED` – to samo nieodebrane połączenie co wcześniejsze zdarzenie (patrz niżej): zdarzenie jest zapisane, ale bez pusha i przypomnienia; `priority`/`score` są tamtego zdarzenia, a `mergedIntoEventId` wskazuje jego `eventId`.
+* **SMS operatora o nieodebranym połączeniu (od 2026-12-12, P1-14):** SMS typu „Numer 600100300 dzwonil do Ciebie… ale nie nagral wiadomosci” przychodzi z numerem dzwoniącego jako nadawcą. Serwer rozpoznaje go po zwrocie operatora **i** numerze nadawcy w treści (`missedCallNotice: true`) i liczy jak nieodebrane połączenie – bez słów kluczowych. Jeśli w oknie ±2 min (`callback.missed-call-merge.window`) jest już nieodebrane połączenie albo SMS operatora od tego samego numeru, nowe zdarzenie dostaje `MERGED`. Kolejność nie ma znaczenia. Dwa prawdziwe nieodebrane połączenia nie są łączone. Zwykły SMS („dzwoniłam do ciebie”) bez numeru nadawcy w treści nie jest rozpoznawany jako SMS operatora.
 * **Typy:** `SMS` i `MISSED_CALL` dostają priorytet i push. `ANSWERED_CALL` i `OUTGOING_CALL` są tylko zapisywane (posłużą do zamykania przypomnień) – `priority` i `score` mają wartość `null`.
 * **Błędy:** brak `eventId`, `type` lub `occurredAt` → `400` z `fields`; nieznany `type` → `400`; brak lub nieważny token → `403`.
 ## 4. Przypomnienia (P1-2, od 2026-12-12)

@@ -15,7 +15,8 @@ public class PriorityCalculationStep implements IngestionPipelineStep {
     @Override
     public void process(MessageProcessingContext context) {
         // Odebrane i wychodzące połączenia nie dostają priorytetu (READAI §6).
-        if (!context.getEventType().isClassified()) {
+        // Dołączone do wcześniejszego zdarzenia (to samo połączenie, P1-14) też nie.
+        if (!context.isPrioritized()) {
             return;
         }
         priorityEvaluator.evaluate(context);
