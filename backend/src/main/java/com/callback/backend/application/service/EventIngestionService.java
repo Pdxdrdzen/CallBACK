@@ -3,6 +3,7 @@ package com.callback.backend.application.service;
 import com.callback.backend.application.dto.IncomingEventCommand;
 import com.callback.backend.application.dto.IngestionResult;
 import com.callback.backend.application.pipeline.MessageIngestionPipeline;
+import com.callback.backend.common.exception.NotFoundException;
 import com.callback.backend.infrastructure.persistence.entity.IncomingMessageEntity;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.IncomingMessageJpaRepository;
@@ -32,7 +33,7 @@ public class EventIngestionService {
 
     public IngestionResult ingest(String userEmail, IncomingEventCommand command) {
         UserEntity user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono użytkownika."));
+                .orElseThrow(() -> new NotFoundException("Nie znaleziono użytkownika."));
 
         Optional<IncomingMessageEntity> existing = find(user.getId(), command.eventId());
         if (existing.isPresent()) {

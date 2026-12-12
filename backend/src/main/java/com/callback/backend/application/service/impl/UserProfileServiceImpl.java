@@ -4,6 +4,7 @@ import com.callback.backend.application.dto.UpdateProfileRequest;
 import com.callback.backend.application.dto.UpdateSettingsRequest;
 import com.callback.backend.application.dto.UserProfileResponse;
 import com.callback.backend.application.service.UserProfileService;
+import com.callback.backend.common.exception.NotFoundException;
 import com.callback.backend.common.phone.PhoneNumbers;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
@@ -44,7 +45,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private UserEntity findUser(String userEmail) {
         return userJpaRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono użytkownika."));
+                .orElseThrow(() -> new NotFoundException("Nie znaleziono użytkownika."));
     }
 
     private static UserProfileResponse toResponse(UserEntity user) {

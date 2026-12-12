@@ -22,7 +22,20 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * `PUT /api/v1/users/me` z `{"phoneNumber": "600100200"}` → zmieniony profil; zły format = 400 z polem `fields.phoneNumber`.
 * `PUT /api/v1/users/me/settings` z `{"keywordsFromUnknownNumbers": true}` → zmieniony profil. Ustawienie decyduje, czy słowa kluczowe działają dla numerów spoza kontaktów (READAI §7.2, scenariusze S7/S8); domyślnie `false`. Brak wartości = 400 z polem `fields.keywordsFromUnknownNumbers`. Dla kontaktu z rolą NONE słowa działają zawsze.
 
-**Numery telefonów (od 2026-12-09, P0-5):** w kontaktach, rejestracji i profilu numer można podać w dowolnym typowym zapisie („600 100 200”, „+48 600-100-200”, „0048600100200”). Serwer zapisuje go i zwraca w formacie E.164 (`+48600100200`); numer bez prefiksu kraju jest traktowany jako polski. Nierozpoznany numer albo numer, który użytkownik ma już w kontaktach, daje 400 z `{"message": ..., "fields": {"phoneNumber": ...}}`.
+**Numery telefonów (od 2026-12-09, P0-5):** w kontaktach, rejestracji i profilu numer można podać w dowolnym typowym zapisie („600 100 200”, „+48 600-100-200”, „0048600100200”). Serwer zapisuje go i zwraca w formacie E.164 (`+48600100200`); numer bez prefiksu kraju jest traktowany jako polski. Nierozpoznany numer daje 400, a numer, który użytkownik ma już w kontaktach – 409; oba z `{"message": ..., "fields": {"phoneNumber": ...}}`.
+
+**Kody błędów (od 2026-12-12, P1-7).** Każdy błąd ma treść `{"message": "...", "fields": {...}}`; `fields` wskazuje pole formularza, gdy błąd go dotyczy.
+
+| Kod | Kiedy |
+|---|---|
+| 400 | niepoprawne dane: walidacja, zły format numeru, słowo bez liter i cyfr, nieczytelny JSON |
+| 401 | logowanie: zły e-mail lub hasło (ten sam komunikat w obu przypadkach) |
+| 403 | brak lub nieważny token |
+| 404 | brak rekordu albo rekord innego użytkownika (ten sam komunikat – API nie zdradza, że cudzy rekord istnieje); nieistniejący adres |
+| 405 | metoda HTTP nieobsługiwana pod adresem (nagłówek `Allow`) |
+| 409 | duplikat: e-mail przy rejestracji (`fields.email`), numer w kontaktach (`fields.phoneNumber`), słowo kluczowe (`fields.keyword`) |
+| 415 | treść inna niż JSON |
+| 500 | tylko nieprzewidziana awaria serwera |
 
 ## 1. Moduł Zarządzania Kontaktami (Faza 2.1)
 

@@ -4,6 +4,8 @@ import com.callback.backend.application.dto.AuthResponse;
 import com.callback.backend.application.dto.LoginRequest;
 import com.callback.backend.application.dto.RegisterRequest;
 import com.callback.backend.application.service.AuthService;
+import com.callback.backend.common.exception.ConflictException;
+import com.callback.backend.common.exception.InvalidCredentialsException;
 import com.callback.backend.common.phone.PhoneNumbers;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
@@ -27,7 +29,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse register(RegisterRequest request) {
 
         if (userJpaRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Użytkownik o podanym adresie email już istnieje.");
+            throw new ConflictException("email", "Użytkownik o podanym adresie email już istnieje.");
         }
 
 
@@ -50,11 +52,11 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse login(LoginRequest request) {
 
         UserEntity user = userJpaRepository.findByEmail(request.email())
-                .orElseThrow(() -> new IllegalArgumentException("Nieprawidłowy adres email lub hasło."));
+                .orElseThrow(InvalidCredentialsException::new);
 
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new IllegalArgumentException("Nieprawidłowy adres email lub hasło.");
+            throw new InvalidCredentialsException();
         }
 
 

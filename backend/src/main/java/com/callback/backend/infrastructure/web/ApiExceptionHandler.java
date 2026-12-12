@@ -1,7 +1,11 @@
 package com.callback.backend.infrastructure.web;
 
+import com.callback.backend.common.exception.ConflictException;
+import com.callback.backend.common.exception.InvalidCredentialsException;
 import com.callback.backend.common.exception.InvalidFieldException;
+import com.callback.backend.common.exception.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,8 +26,10 @@ import java.util.Map;
  * Zamienia wyjątki na odpowiedź {@code {"message": ..., "fields": {...}}} z kodem 4xx,
  * żeby aplikacja mobilna mogła pokazać użytkownikowi czytelny komunikat zamiast błędu 500/403.
  *
- * <p>Uproszczenie (ROADMAP P1-7): serwisy rzucają {@link IllegalArgumentException} zarówno przy
- * braku rekordu, jak i przy duplikacie, więc na razie wszystkie dają 400.
+ * <p>Kody (ROADMAP P1-7): 400 – niepoprawne dane ({@link InvalidFieldException}, walidacja),
+ * 401 – zły e-mail lub hasło, 404 – brak rekordu lub cudzy rekord ({@link NotFoundException}),
+ * 409 – duplikat ({@link ConflictException}, UNIQUE w bazie), 404/405/415 – błędy samego żądania HTTP,
+ * 500 – tylko nieprzewidziane awarie.
  */
 @Slf4j
 @RestControllerAdvice
@@ -54,6 +60,29 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleInvalidField(InvalidFieldException ex) {
         return ResponseEntity.badRequest()
                 .body(new ApiError(ex.getMessage(), Map.of(ex.getField(), ex.getMessage())));
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ApiError> handleRecordNotFound(NotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of(ex.getMessage()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiError> handleConflict(ConflictException ex) {
+        Map<String, String> fields = ex.getField() == null ? Map.of() : Map.of(ex.getField(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(ex.getMessage(), fields));
+    }
+
+    /** Siatka bezpieczeństwa: dwa równoczesne zapisy tego samego rekordu przechodzą sprawdzenie w serwisie, a zatrzymuje je UNIQUE w bazie. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex) {
+        log.warn("Naruszenie ograniczenia w bazie: {}", ex.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiError.of("Taki wpis już istnieje"));
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiError.of(ex.getMessage()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
