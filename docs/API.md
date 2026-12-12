@@ -35,6 +35,8 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 
 **Numery telefonów (od 2026-12-09, P0-5):** w kontaktach, rejestracji i profilu numer można podać w dowolnym typowym zapisie („600 100 200”, „+48 600-100-200”, „0048600100200”). Serwer zapisuje go i zwraca w formacie E.164 (`+48600100200`); numer bez prefiksu kraju jest traktowany jako polski. Nierozpoznany numer daje 400, a numer, który użytkownik ma już w kontaktach – 409; oba z `{"message": ..., "fields": {"phoneNumber": ...}}`.
 
+**Nagłówki bezpieczeństwa (od 2026-12-12, P2-5):** każda odpowiedź ma `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` i `Cache-Control: no-store`; po HTTPS dodatkowo `Strict-Transport-Security: max-age=31536000 ; includeSubDomains`. Adres `/error` nie jest publiczny (401 bez tokenu).
+
 **Kody błędów (od 2026-12-12, P1-7).** Każdy błąd ma treść `{"message": "...", "fields": {...}}`; `fields` wskazuje pole formularza, gdy błąd go dotyczy.
 
 | Kod | Kiedy |
