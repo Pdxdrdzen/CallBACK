@@ -37,7 +37,7 @@ public class EventIngestionService {
 
         Optional<IncomingMessageEntity> existing = find(user.getId(), command.eventId());
         if (existing.isPresent()) {
-            return IngestionResult.of(existing.get(), DUPLICATE);
+            return result(existing.get(), DUPLICATE);
         }
 
         try {
@@ -45,11 +45,18 @@ public class EventIngestionService {
         } catch (DataIntegrityViolationException e) {
             // Dwie wysyłki tego samego zdarzenia w tej samej chwili: drugą zatrzymuje UNIQUE w bazie.
             return find(user.getId(), command.eventId())
-                    .map(message -> IngestionResult.of(message, DUPLICATE))
+                    .map(message -> result(message, DUPLICATE))
                     .orElseThrow(() -> e);
         }
 
-        return IngestionResult.of(find(user.getId(), command.eventId()).orElseThrow(), PROCESSED);
+        return result(find(user.getId(), command.eventId()).orElseThrow(), PROCESSED);
+    }
+
+    /** Dla zdarzenia dołączonego do wcześniejszego (P1-14) priorytet bierzemy z tamtego. */
+    private IngestionResult result(IncomingMessageEntity message, String status) {
+        IncomingMessageEntity mergedInto = message.getMergedInto() == null ? null
+                : messageRepository.findById(message.getMergedInto().getId()).orElse(null);
+        return IngestionResult.of(message, status, mergedInto);
     }
 
     private Optional<IncomingMessageEntity> find(UUID userId, UUID eventId) {

@@ -26,7 +26,8 @@ public class KeywordAnalysisStep implements IngestionPipelineStep {
 
     @Override
     public void process(MessageProcessingContext context) {
-        if (!context.getEventType().isClassified()) {
+        // SMS operatora to szablon, a nie słowa nadawcy (P1-14); dołączone zdarzenie nie ma priorytetu.
+        if (!context.isPrioritized() || context.isMissedCallNotice()) {
             return;
         }
         if (context.getMatchedContact() == null && !keywordsFromUnknownNumbers(context)) {

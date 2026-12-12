@@ -55,6 +55,9 @@ public class ReminderService {
         String personKey = personKey(context);
         OffsetDateTime now = OffsetDateTime.now(clock);
 
+        if (context.isMerged()) {
+            return; // to samo połączenie, już policzone (P1-14)
+        }
         if (context.getEventType().isClassified()) {
             PriorityLevel level = context.getFinalPriorityLevel();
             if (level == PriorityLevel.CRITICAL || level == PriorityLevel.HIGH) {
@@ -88,7 +91,7 @@ public class ReminderService {
         if (occurredAt.isAfter(reminder.getLastEventAt())) {
             reminder.setLastEventAt(occurredAt);
         }
-        if (context.getEventType() == EventType.MISSED_CALL) {
+        if (context.getEffectiveType() == EventType.MISSED_CALL) {
             reminder.setMissedCallCount(reminder.getMissedCallCount() + 1);
         } else {
             reminder.setMessageCount(reminder.getMessageCount() + 1);

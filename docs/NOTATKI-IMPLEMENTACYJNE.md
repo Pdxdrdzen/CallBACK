@@ -153,6 +153,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.19. SMS-y operatora o nieodebranym połączeniu (2026-12-12, P1-14)
+
+- **Problem (SPIKE, notatki §1.2):** po nieodebranym połączeniu operator wysłał 2 SMS-y „Numer … dzwonil do Ciebie … ale nie nagral wiadomosci” z numerem dzwoniącego jako nadawcą. Dla serwera to były zwykłe SMS-y od babci, więc jedno połączenie dawało 3 zdarzenia CRITICAL, 3 pushe i liczniki „2 wiadomości i 1 połączenie”.
+- **Rozpoznawanie – dwa warunki naraz:** zwrot operatora (po normalizacji jak przy słowach kluczowych, więc „dzwonił”/„dzwonil” to to samo) **i** numer nadawcy w treści. Sam zwrot nie wystarcza: babcia może napisać „dzwoniłam do ciebie, POMOCY” i wtedy straciłaby słowa kluczowe. Operator podaje numer dzwoniącego, a bliska osoba zwykle nie wpisuje własnego numeru. Sprawdzamy numer krajowy (bez +48), bo tak zapisuje go operator.
+- **SMS operatora = nieodebrane połączenie, bez słów kluczowych:** treść to szablon operatora, a nie słowa nadawcy. Gdy telefon był wyłączony albo poza zasięgiem, SMS operatora jest jedynym śladem połączenia – dlatego bez zapisanego połączenia sam liczy się jako nieodebrane (licznik połączeń w przypomnieniu, a nie wiadomości).
+- **Łączenie „pierwszy wygrywa”, w obu kierunkach:** telefon może zgłosić SMS przed połączeniem (połączenie zgłaszane jest po rozłączeniu i odczycie rejestru). Pierwsze przyjęte zdarzenie reprezentuje połączenie, a kolejne w oknie ±2 min od tego samego numeru dostają `MERGED`: są w historii, ale bez priorytetu, pusha i przypomnienia. Odpowiedź dla telefonu zawiera priorytet zdarzenia, do którego dołączono, bo telefon potrzebuje potwierdzenia priorytetu do lokalnego alarmu (READAI §8.6).
+- **Dwa prawdziwe połączenia nie są łączone:** babcia, która dzwoni dwa razy w ciągu minuty, to ważna informacja („2 nieodebrane”). Połączenie łączy się tylko z SMS-em operatora.
+- **Ograniczenia (do pracy):** lista zwrotów obejmuje treść zaobserwowaną w teście i typowe warianty; inni operatorzy mogą pisać inaczej – lista jest w jednym miejscu (`MissedCallNotices`) i łatwo ją rozszerzyć. Dwa zdarzenia o tym samym połączeniu przyjęte w tej samej milisekundzie mogą się nie połączyć (żadne nie widzi drugiego przed zapisem) – skutkiem jest jeden nadmiarowy push, a nie utrata zdarzenia.
+
 ### 2.18. Przypomnienia: model i działanie (2026-12-12, P1-2)
 
 - **Przypomnienie na osobę, nie na zdarzenie (READAI §8.4):** tabela `reminders` z kluczem osoby (`person_key`) – numer kontaktu w E.164, a dla nieznanego nadawcy jego numer w E.164 albo surowy napis. Dzięki temu „600 200 300”, „+48600200300” i „0048600200300” to ta sama osoba. Częściowy indeks `UNIQUE (user_id, person_key) WHERE status = 'OPEN'` pilnuje w bazie, że otwarte jest najwyżej jedno; zamknięte zostają jako historia.

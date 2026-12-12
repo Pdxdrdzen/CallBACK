@@ -71,6 +71,15 @@ public class IncomingMessageEntity {
     @Column(nullable = false, length = 50)
     private String status;
 
+    @Builder.Default
+    @Column(name = "missed_call_notice", nullable = false)
+    private boolean missedCallNotice = false;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "merged_into_id")
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.SET_NULL)
+    private IncomingMessageEntity mergedInto;
+
     /** Przypomnienie, do którego należy zdarzenie (tylko CRITICAL/HIGH). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reminder_id")

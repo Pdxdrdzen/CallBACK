@@ -35,6 +35,17 @@ public final class PhoneNumbers {
                 () -> new InvalidFieldException("phoneNumber", "Wprowadź poprawny numer telefonu"));
     }
 
+    /** Numer bez prefiksu kraju („600100300” dla „+48600100300”) – tak operatorzy podają go w SMS-ach. */
+    public static Optional<String> nationalNumber(String raw) {
+        return toE164(raw).map(e164 -> {
+            try {
+                return UTIL.getNationalSignificantNumber(UTIL.parse(e164, DEFAULT_REGION));
+            } catch (NumberParseException e) {
+                return "";
+            }
+        }).filter(number -> !number.isEmpty());
+    }
+
     public static Optional<String> toE164(String raw) {
         if (raw == null || raw.isBlank() || raw.chars().anyMatch(Character::isLetter)) {
             return Optional.empty();

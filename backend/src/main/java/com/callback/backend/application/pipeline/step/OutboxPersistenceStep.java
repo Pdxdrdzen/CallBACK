@@ -30,7 +30,7 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
         UserEntity recipient = userRepository.findById(context.getRecipientUserId())
                 .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono odbiorcy komunikatu"));
 
-        boolean classified = context.getEventType().isClassified();
+        boolean classified = context.isPrioritized();
         boolean hasContent = context.getRawPayload() != null;
 
         IncomingMessageEntity message = IncomingMessageEntity.builder()
@@ -43,7 +43,9 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
                 .sanitizedContent(hasContent ? context.getSanitizedContent() : null)
                 .calculatedPriority(classified ? context.getFinalPriorityLevel() : null)
                 .priorityScore(classified ? context.getPriorityScore() : null)
-                .status("RECEIVED")
+                .status(context.isMerged() ? "MERGED" : "RECEIVED")
+                .missedCallNotice(context.isMissedCallNotice())
+                .mergedInto(context.getMergedInto())
                 .build();
 
         // saveAndFlush: naruszenie UNIQUE (ten sam eventId) wychodzi tutaj, a nie dopiero przy commicie.
@@ -59,7 +61,7 @@ public class OutboxPersistenceStep implements IngestionPipelineStep {
                 savedMessage.getId(),
                 savedMessage.getEventId(),
                 recipient.getId(),
-                savedMessage.getEventType(),
+                context.getEffectiveType(),
                 context.getFinalPriorityLevel(),
                 context.getPriorityScore()
         );
