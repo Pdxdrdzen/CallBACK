@@ -13,6 +13,13 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.18. Nieistniejący adres API zwracał 500 zamiast 404 (2026-12-12)
+
+- **Objaw:** przy teście P0-8 pomyłka w adresie (`/api/v1/keywords` zamiast `/api/v1/keywords/create`) dała 500 i pełny stos wyjątku w logu jako „Nieobsłużony wyjątek”.
+- **Przyczyna:** w Spring Framework 6.1+ brak pasującego kontrolera kończy się wyjątkiem `NoResourceFoundException` (handler zasobów statycznych nie znajduje pliku). `@RestControllerAdvice` miał ogólną metodę `@ExceptionHandler(Exception.class)`, więc przechwytywał go przed domyślną obsługą Springa, która dałaby 404. To samo dotyczyło złej metody HTTP (405) i złego typu treści (415).
+- **Rozwiązanie:** osobne metody dla `NoResourceFoundException` → 404, `HttpRequestMethodNotSupportedException` → 405 z nagłówkiem `Allow` i `HttpMediaTypeNotSupportedException` → 415, wszystkie w formacie `{message, fields}`.
+- **Wniosek do pracy:** ogólny handler `Exception` jest przydatny jako siatka bezpieczeństwa (klient nie widzi szczegółów błędu), ale przejmuje też wyjątki, które framework sam zamienia na właściwe kody – trzeba je obsłużyć jawnie. Błędne 500 zaśmieca też logi i utrudnia wykrywanie prawdziwych awarii.
+
 ### 1.17. `localhost:5672` trafiał do innego RabbitMQ niż kontener (2026-12-12)
 
 - **Objaw:** aplikacja nie startowała – `ACCESS_REFUSED` dla `callback_user`, choć w kontenerze `rabbitmqctl authenticate_user` działał, a w logu brokera nie było żadnej odmowy.
