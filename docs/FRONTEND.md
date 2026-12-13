@@ -1,6 +1,6 @@
 # Frontend – aplikacja mobilna (wersja wstępna)
 
-Stan na 2026-12-07. Wersja „żeby coś było”: działa z backendem, pozwala ustawić kontakty i słowa alarmowe, pokazuje panel i podgląd czujników telefonu. Nie pokazuje jeszcze przypomnień (ROADMAP P1-12). Od 2026-12-12 wysyła SMS-y i połączenia na serwer (P1-10, opis w `docs/NOTATKI-IMPLEMENTACYJNE.md` §2.31).
+Stan na 2026-12-07. Wersja „żeby coś było”: działa z backendem, pozwala ustawić kontakty i słowa alarmowe, pokazuje panel i podgląd czujników telefonu. Od 2026-12-12 wysyła SMS-y i połączenia na serwer (P1-10, opis w `docs/NOTATKI-IMPLEMENTACYJNE.md` §2.31), a od 2026-12-13 pokazuje otwarte przypomnienia na Panelu i jako powiadomienia z przyciskami (P1-12, §2.32).
 
 ## Przepływ
 
@@ -19,7 +19,7 @@ Po konfiguracji aplikacja ma cztery zakładki: **Panel**, **Kontakty**, **Słowa
 | Logowanie | `src/screens/AuthScreen.js` | logowanie i rejestracja (z numerem telefonu); błędy walidacji z backendu pod polami |
 | Kontakty | `src/screens/ContactsScreen.js` | lista posortowana od roli krytycznej; dodawanie, edycja, usuwanie; wybór roli z opisem skutku |
 | Słowa | `src/screens/KeywordsScreen.js` | dodawanie słowa z poziomem (najwyższy / wysoki / średni), podpowiedzi, usuwanie z potwierdzeniem |
-| Panel | `src/screens/PanelScreen.js` | numer użytkownika, pasek i liczniki ról, rotujące podpowiedzi „Jak to działa”, osoby z przypomnieniami, słowa, stan uprawnień telefonu |
+| Panel | `src/screens/PanelScreen.js`, `src/screens/RemindersSection.js` | karta „Czeka na twoją reakcję” (otwarte przypomnienia: Oddzwoń / Zareagowałem / Jeszcze nie), numer użytkownika, pasek i liczniki ról, rotujące podpowiedzi „Jak to działa”, osoby z przypomnieniami, słowa, stan uprawnień telefonu |
 | Telefon | `src/screens/SensorsScreen.js` | dawny ekran testowy prototypu: nadanie uprawnień i roli wykrywania połączeń, lista odebranych SMS-ów i połączeń |
 
 Pozostałe pliki: `src/api.js` (klient REST, błędy `{message, fields}`), `src/session.js` (token i flaga konfiguracji w `expo-secure-store`), `src/catalog.js` (role i poziomy z opisami), `src/ui.js` (komponenty), `src/theme.js` (kolory i typografia).

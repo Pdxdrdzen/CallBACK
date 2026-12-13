@@ -69,7 +69,20 @@ class CallbackSensorsModule : Module() {
       val refreshToken = SessionStore.clear(context)
       EventOutbox.clear(context)
       EventUploader.clearStatus(context)
+      ContactBook.clear(context)
+      ReminderSync.cancel(context)
       refreshToken
+    }
+
+    // --- P1-12: kontakty na telefonie i przypomnienia -------------------------------------------
+
+    Function("setContacts") { contacts: List<Map<String, Any?>> ->
+      ContactBook.replace(context, contacts)
+    }
+
+    Function("syncReminders") {
+      CallbackNotifications.ensureChannels(context)
+      if (SessionStore.hasSession(context)) ReminderSync.schedule(context)
     }
 
     Function("hasSession") {

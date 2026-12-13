@@ -63,6 +63,12 @@ declare class CallbackSensorsNativeModule extends NativeModule<CallbackSensorsEv
   hasSession(): boolean;
   getUploadStatus(): UploadStatus;
   flushUploads(): void;
+
+  // P1-12
+  /** Kopia kontaktów na telefonie (imię w powiadomieniu, rola dla alarmu bez internetu). */
+  setContacts(contacts: { name: string; phoneNumber: string; priorityRole: string }[]): void;
+  /** Pobiera otwarte przypomnienia z serwera i odświeża powiadomienia. */
+  syncReminders(): void;
 }
 
 export default requireNativeModule<CallbackSensorsNativeModule>('CallbackSensors');

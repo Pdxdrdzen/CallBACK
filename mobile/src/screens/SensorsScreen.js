@@ -1,4 +1,4 @@
-import { PermissionsAndroid, StyleSheet, Text, View } from 'react-native';
+import { PermissionsAndroid, Platform, StyleSheet, Text, View } from 'react-native';
 import CallbackSensors from '../../modules/callback-sensors';
 import { colors, levelTone, space, type } from '../theme';
 import { Button, Heading, Rule } from '../ui';
@@ -7,6 +7,8 @@ const PERMISSIONS = [
   PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
   PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
   PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
+  // P1-12: Android 13+ pyta o zgodę na powiadomienia
+  ...(Platform.Version >= 33 ? [PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS] : []),
 ];
 
 const KIND_LABELS = {

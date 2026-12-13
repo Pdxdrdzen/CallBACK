@@ -12,6 +12,7 @@ import ContactsScreen from './src/screens/ContactsScreen';
 import KeywordsScreen from './src/screens/KeywordsScreen';
 import PanelScreen from './src/screens/PanelScreen';
 import SensorsScreen from './src/screens/SensorsScreen';
+import RemindersSection from './src/screens/RemindersSection';
 
 const TABS = [
   { id: 'panel', label: 'Panel' },
@@ -39,6 +40,7 @@ function Main() {
   const [device, setDevice] = useState(null);
   const [events, setEvents] = useState([]);
   const [upload, setUpload] = useState(null);
+  const [reminders, setReminders] = useState([]);
   const scrollRef = useRef(null);
 
   // Koniec sesji: wylogowanie albo refresh token odrzucony przez serwer (P1-9).
@@ -46,6 +48,7 @@ function Main() {
     setContacts([]);
     setKeywords([]);
     setProfile(null);
+    setReminders([]);
     setTab('panel');
     setPhase('auth');
   }, []);
@@ -65,10 +68,13 @@ function Main() {
   const reload = useCallback(async () => {
     setLoadError(null);
     try {
-      const [c, k, me] = await Promise.all([api.contacts(), api.keywords(), api.me()]);
+      const [c, k, me, r] = await Promise.all([api.contacts(), api.keywords(), api.me(), api.reminders()]);
       setContacts(c);
       setKeywords(k);
       setProfile(me);
+      setReminders(r.filter((x) => x.status === 'OPEN'));
+      // P1-12: imiona w powiadomieniach i role do alarmu bez internetu (P1-13) – kopia na telefonie.
+      CallbackSensors.setContacts(c.map(({ name, phoneNumber, priorityRole }) => ({ name, phoneNumber, priorityRole })));
     } catch (e) {
       if (!e.unauthorized) setLoadError(e.message);
     }
@@ -98,6 +104,7 @@ function Main() {
     refreshDevice();
     // Otwarcie aplikacji = dobra chwila, żeby wysłać zaległe zdarzenia bez czekania na kolejną próbę.
     CallbackSensors.flushUploads();
+    CallbackSensors.syncReminders();
     let timer = null;
     const sub = CallbackSensors.addListener('onSensorEvent', (event) => {
       setEvents((prev) => [event, ...prev].slice(0, 200));
@@ -108,7 +115,9 @@ function Main() {
     const appSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         CallbackSensors.flushUploads();
+        CallbackSensors.syncReminders();
         refreshDevice();
+        if (hasSession()) reload();
       }
     });
     return () => {
@@ -146,6 +155,11 @@ function Main() {
   };
   const savePhone = async (phoneNumber) => {
     setProfile(await guard(() => api.updateMe(phoneNumber)));
+  };
+  const answerReminder = async (id, answer) => {
+    await guard(() => api.answerReminder(id, answer));
+    CallbackSensors.syncReminders();
+    await reload();
   };
   const clearEvents = async () => {
     await CallbackSensors.clearEvents();
@@ -226,6 +240,7 @@ function Main() {
   } else {
     body = (
       <PanelScreen
+        reminders={<RemindersSection reminders={reminders} onAnswer={answerReminder} />}
         phone={profile ? profile.phoneNumber : undefined}
         contacts={contacts}
         keywords={keywords}

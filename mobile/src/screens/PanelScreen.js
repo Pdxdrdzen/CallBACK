@@ -32,7 +32,7 @@ function buildTips(contacts, keywords) {
   return [...tips, ...GENERAL_TIPS];
 }
 
-export default function PanelScreen({ phone, contacts, keywords, device, onOpen, onLogout, onSavePhone }) {
+export default function PanelScreen({ reminders, phone, contacts, keywords, device, onOpen, onLogout, onSavePhone }) {
   const counts = Object.fromEntries(ROLES.map((r) => [r.id, 0]));
   contacts.forEach((c) => {
     counts[c.priorityRole] = (counts[c.priorityRole] ?? 0) + 1;
@@ -43,6 +43,7 @@ export default function PanelScreen({ phone, contacts, keywords, device, onOpen,
   return (
     <View>
       {phone === null ? <PhonePrompt onSave={onSavePhone} /> : null}
+      {reminders}
       <Heading kicker={phone ?? 'twój panel'} title="Kogo pilnujemy" />
 
       <View style={styles.bar}>
@@ -100,7 +101,7 @@ export default function PanelScreen({ phone, contacts, keywords, device, onOpen,
         <DeviceRow label="Stan połączeń" ok={device?.readPhoneState && device?.readCallLog} />
         <DeviceRow label="Wykrywanie połączeń w tle" ok={device?.callScreeningRoleHeld === true} />
         <Text style={styles.note}>
-          Zdarzenia są na razie widoczne tylko na telefonie. Wysyłka na serwer i przypomnienia to kolejny etap.
+          SMS-y i połączenia trafiają na serwer, a przypomnienia wracają jako powiadomienia na tym telefonie.
         </Text>
       </Section>
 

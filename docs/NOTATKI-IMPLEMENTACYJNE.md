@@ -13,6 +13,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.22. Telefon pytał serwer o przypomnienie kilka razy w ciągu pół sekundy (2026-12-13, P1-12)
+
+- **Kontekst:** test powtórnego przypomnienia przy zablokowanym ekranie.
+- **Problem:** telefon planował kolejne pobranie na `nextReminderAt` + 10 s. Gdy serwer jeszcze nie wysłał przypomnienia (monitor działa co pewien czas), odpowiedź zawierała ten sam, już miniony `nextReminderAt`, więc opóźnienie wychodziło ujemne i pobranie ruszało od razu – trzy razy w 0,4 s.
+- **Rozwiązanie:** najkrótsza przerwa między pobraniami to 30 s (`MIN_DELAY_MS`).
+- **Do pracy:** tak – przykład, że telefon nie może zakładać, że serwer zrobi coś dokładnie o czasie.
+
+Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pliku, ani zmiany w istniejącym. Restart z `--clear` pomógł. Backend testowy musiał też ruszyć bez konsumentów RabbitMQ (`spring.rabbitmq.listener.simple.auto-startup=false`), bo port 5672 na IPv4 znów zajął lokalny RabbitMQ z Windows (§1.17) – przypomnienia i przyjmowanie zdarzeń nie korzystają z kolejki.
+
 ### 1.21. Metro nie widział nowego pliku (2026-12-12, P1-10)
 
 - **Kontekst:** test P1-10 na telefonie, Metro uruchomiony dużo wcześniej (przed przełączeniem brancha).
@@ -166,6 +175,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.32. Przypomnienia na telefonie bez FCM (2026-12-13, P1-12)
+
+- **Dlaczego bez FCM:** projekt nie ma jeszcze pliku `google-services.json` (konto Firebase), więc serwer wysyła pushe tylko na sucho. Zamiast czekać, telefon sam pyta serwer o otwarte przypomnienia: po wysłaniu zdarzenia, po odpowiedzi, po otwarciu aplikacji i tuż po najbliższym `nextReminderAt` (WorkManager). Serwer pozostaje źródłem prawdy – telefon niczego nie liczy, tylko pokazuje. Push FCM, gdy zostanie podłączony, tylko przyspieszy to samo pobranie.
+- **Koszt:** WorkManager przy uśpionym telefonie może się spóźnić (w teście ok. 20–30 s; w trybie głębokiego uśpienia nawet kilka minut). Dla przypomnień co 5 i 30 minut to akceptowalne; natychmiastowy alarm przy braku sieci to osobne zadanie (P1-13).
+- **Jedno powiadomienie na osobę:** identyfikator powiadomienia = identyfikator przypomnienia. Kolejne zdarzenia od tej samej osoby aktualizują treść („1 nieodebrane, 2 wiadomości”), a dźwięk wraca tylko wtedy, gdy serwer naprawdę przypomniał (`remindersSent`) albo doszło nowe zdarzenie (`lastEventAt`). Inaczej każde otwarcie aplikacji dzwoniłoby od nowa.
+- **Przyciski:** „Zareagowałem” (`YES`) zamyka, „Nie” (`NO`) – przypominaj dalej, „Oddzwoń” otwiera wybieranie numeru; samo połączenie wychodzące zamyka przypomnienie na serwerze (P1-2), więc nie trzeba osobno wysyłać `CALLED_BACK`. Odpowiedź idzie przez WorkManager – kliknięcie bez internetu nie ginie.
+- **Kanały:** dźwięk, wibrację i „Nie przeszkadzać” ustawia się na kanale Androida i po utworzeniu kanału zmienić je może już tylko użytkownik w ustawieniach systemu. Dlatego reguły z serwera (P1-6) wpłyną na kanały w P1-11, a nie przez nadpisywanie istniejących.
+- **Treść na ekranie blokady:** widoczność `PRIVATE` – na zablokowanym ekranie bez treści, zgodnie z zasadą, że push nie niesie nadawcy ani treści.
 
 ### 2.31. Wysyłka zdarzeń w tle i tokeny w module natywnym (2026-12-12, P1-10)
 
