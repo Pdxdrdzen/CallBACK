@@ -1,15 +1,7 @@
-import { PermissionsAndroid, Platform, StyleSheet, Text, View } from 'react-native';
-import CallbackSensors from '../../modules/callback-sensors';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors, levelTone, space, type } from '../theme';
-import { Button, Heading, Rule } from '../ui';
-
-const PERMISSIONS = [
-  PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-  PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
-  PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
-  // P1-12: Android 13+ pyta o zgodę na powiadomienia
-  ...(Platform.Version >= 33 ? [PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS] : []),
-];
+import { Heading, Rule } from '../ui';
+import CheckSection from './CheckSection';
 
 const KIND_LABELS = {
   SMS: 'SMS',
@@ -33,30 +25,13 @@ export default function SensorsScreen({ device, events, upload, onRefresh, onCle
 
   return (
     <View>
-      <Heading kicker="diagnostyka" title="Co widzi telefon">
-        Zdarzenia odebrane przez moduł natywny. SMS-y i połączenia z rejestru trafiają na serwer.
+      <Heading kicker="telefon" title="Co widzi telefon">
+        Ustawienia, od których zależy CallBACK, i zdarzenia odebrane przez moduł natywny.
       </Heading>
 
-      <UploadStatus upload={upload} onRefresh={onRefresh} />
+      <CheckSection device={device} upload={upload} onRefresh={onRefresh} />
 
-      <View style={styles.actions}>
-        <Button
-          kind="ghost"
-          label="Uprawnienia"
-          onPress={async () => {
-            await PermissionsAndroid.requestMultiple(PERMISSIONS);
-            onRefresh();
-          }}
-        />
-        <Button
-          kind="ghost"
-          label="Wykrywanie połączeń"
-          disabled={device?.callScreeningRoleHeld === true}
-          onPress={() => {
-            if (!CallbackSensors.requestCallScreeningRole()) onRefresh();
-          }}
-        />
-      </View>
+      <UploadStatus upload={upload} onRefresh={onRefresh} />
 
       <Rule />
 
@@ -141,7 +116,6 @@ function EventRow({ event }) {
 }
 
 const styles = StyleSheet.create({
-  actions: { gap: space(2) },
   upload: { marginTop: space(6), marginBottom: space(6) },
   uploadLine: { ...type.strong, fontSize: 17, color: colors.text },
   uploadMeta: { ...type.medium, marginTop: 4, fontSize: 13, color: colors.muted },

@@ -241,6 +241,7 @@ function Main() {
     body = (
       <PanelScreen
         reminders={<RemindersSection reminders={reminders} onAnswer={answerReminder} />}
+        upload={upload}
         phone={profile ? profile.phoneNumber : undefined}
         contacts={contacts}
         keywords={keywords}

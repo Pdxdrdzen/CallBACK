@@ -42,7 +42,19 @@ class CallbackSensorsModule : Module() {
         "readCallLog" to isGranted(ctx, Manifest.permission.READ_CALL_LOG),
         "callScreeningRoleAvailable" to callScreeningRole(ctx)?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING),
         "callScreeningRoleHeld" to callScreeningRole(ctx)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
-      )
+      ) + SetupCheck.status(ctx)
+    }
+
+    // --- P1-15: ekran „Czy CallBACK będzie działać?” ---------------------------------------------
+
+    Function("openSettings") { kind: String ->
+      val intent = SetupCheck.settingsIntent(context, kind) ?: return@Function false
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      true
+    }
+
+    Function("setAutostartConfirmed") { confirmed: Boolean ->
+      SetupCheck.setAutostartConfirmed(context, confirmed)
     }
 
     AsyncFunction("getRecentEvents") {
