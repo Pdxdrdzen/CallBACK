@@ -32,6 +32,13 @@ export type SensorStatus = {
   readCallLog: boolean;
   callScreeningRoleAvailable: boolean | null;
   callScreeningRoleHeld: boolean | null;
+  // P1-15
+  notificationsEnabled: boolean;
+  criticalChannelEnabled: boolean;
+  criticalBypassDnd: boolean;
+  ignoringBatteryOptimizations: boolean;
+  isMiui: boolean;
+  autostartConfirmed: boolean;
 };
 
 /** Stan wysyłki zdarzeń na serwer (P1-10). */
@@ -69,6 +76,12 @@ declare class CallbackSensorsNativeModule extends NativeModule<CallbackSensorsEv
   setContacts(contacts: { name: string; phoneNumber: string; priorityRole: string }[]): void;
   /** Pobiera otwarte przypomnienia z serwera i odświeża powiadomienia. */
   syncReminders(): void;
+
+  // P1-15
+  /** Otwiera ekran ustawień: notifications | criticalChannel | battery | autostart | app. */
+  openSettings(kind: string): boolean;
+  /** Autostartu MIUI nie da się odczytać – użytkownik potwierdza sam. */
+  setAutostartConfirmed(confirmed: boolean): void;
 }
 
 export default requireNativeModule<CallbackSensorsNativeModule>('CallbackSensors');

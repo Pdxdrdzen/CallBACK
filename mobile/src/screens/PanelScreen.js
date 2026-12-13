@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ROLES } from '../catalog';
 import { colors, levelTone, radius, space, type } from '../theme';
 import { Arrow, Button, Field, Heading, Notice, Rule } from '../ui';
+import { setupChecks } from './CheckSection';
 
 const TIP_MS = 5500;
 
@@ -32,7 +33,7 @@ function buildTips(contacts, keywords) {
   return [...tips, ...GENERAL_TIPS];
 }
 
-export default function PanelScreen({ reminders, phone, contacts, keywords, device, onOpen, onLogout, onSavePhone }) {
+export default function PanelScreen({ reminders, upload, phone, contacts, keywords, device, onOpen, onLogout, onSavePhone }) {
   const counts = Object.fromEntries(ROLES.map((r) => [r.id, 0]));
   contacts.forEach((c) => {
     counts[c.priorityRole] = (counts[c.priorityRole] ?? 0) + 1;
@@ -97,9 +98,7 @@ export default function PanelScreen({ reminders, phone, contacts, keywords, devi
       </Section>
 
       <Section title="Telefon" onOpen={() => onOpen('sensors')}>
-        <DeviceRow label="Odbiór SMS-ów" ok={device?.receiveSms} />
-        <DeviceRow label="Stan połączeń" ok={device?.readPhoneState && device?.readCallLog} />
-        <DeviceRow label="Wykrywanie połączeń w tle" ok={device?.callScreeningRoleHeld === true} />
+        <SetupSummary device={device} upload={upload} onOpen={() => onOpen('sensors')} />
         <Text style={styles.note}>
           SMS-y i połączenia trafiają na serwer, a przypomnienia wracają jako powiadomienia na tym telefonie.
         </Text>
@@ -185,12 +184,28 @@ function Section({ title, onOpen, children }) {
   );
 }
 
-function DeviceRow({ label, ok }) {
+// P1-15: skrót ekranu kontroli – nazwy ustawień, które trzeba poprawić.
+function SetupSummary({ device, upload, onOpen }) {
+  const checks = setupChecks(device, upload, () => {});
+  const failing = checks.filter((c) => !c.ok);
+  if (checks.length === 0) return null;
+  if (failing.length === 0) {
+    return (
+      <View style={styles.deviceRow}>
+        <Text style={styles.deviceLabel}>Czy CallBACK będzie działać?</Text>
+        <Text style={styles.deviceState}>tak</Text>
+      </View>
+    );
+  }
   return (
-    <View style={styles.deviceRow}>
-      <Text style={styles.deviceLabel}>{label}</Text>
-      <Text style={[styles.deviceState, !ok && styles.deviceOff]}>{ok ? 'działa' : 'wyłączone'}</Text>
-    </View>
+    <Pressable onPress={onOpen}>
+      {failing.map((c) => (
+        <View key={c.id} style={styles.deviceRow}>
+          <Text style={styles.deviceLabel}>{c.title}</Text>
+          <Text style={[styles.deviceState, styles.deviceOff]}>do poprawienia</Text>
+        </View>
+      ))}
+    </Pressable>
   );
 }
 

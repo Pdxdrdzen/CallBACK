@@ -17,6 +17,9 @@
   <!-- P1-12: powiadomienia o przypomnieniach (Android 13+ pyta użytkownika) -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+  <!-- P1-15: systemowe okno „Zezwolić na działanie w tle?” z ekranu kontroli -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
   <application>
 
     <receiver

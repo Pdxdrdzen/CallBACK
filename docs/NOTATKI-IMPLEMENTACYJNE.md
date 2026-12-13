@@ -176,6 +176,14 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.33. Ekran kontroli ustawień zamiast przełączania ich za użytkownika (2026-12-13, P1-15)
+
+- **Tylko pokazuje i otwiera:** Android nie pozwala aplikacji samej włączyć Autostartu, wyłączyć oszczędzania baterii ani omijania „Nie przeszkadzać” – i dobrze, bo to decyzje użytkownika. Ekran mówi, czego brakuje i dlaczego to ważne, a przycisk otwiera dokładnie ten ekran systemu, na którym trzeba to zmienić.
+- **Autostart MIUI:** Xiaomi nie udostępnia stanu Autostartu innym aplikacjom. Zamiast zgadywać, użytkownik po włączeniu klika „Mam włączone” (zapis w `SharedPreferences`). Ekran Autostartu otwierany po nazwie klasy Centrum zabezpieczeń, z zapasem na ekran „O aplikacji”, gdy klasa się zmieni.
+- **Bateria:** systemowe okno `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (jedno kliknięcie) zamiast listy wszystkich aplikacji. Wymaga uprawnienia `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; Google Play dopuszcza je tylko dla aplikacji, których główna funkcja wymaga działania w tle – CallBACK (alarm o ważnych osobach) się w tym mieści, ale przy publikacji trzeba to uzasadnić.
+- **„Nie przeszkadzać”:** sprawdzany jest kanał „Krytyczne” (`canBypassDnd`), bo o omijaniu decyduje ustawienie kanału, nie samej aplikacji (§2.32).
+- **Punkty, które nie dotyczą telefonu** (np. Autostart na telefonie innym niż Xiaomi), są ukrywane, żeby lista nie straszyła niepotrzebnie.
+
 ### 2.32. Przypomnienia na telefonie bez FCM (2026-12-13, P1-12)
 
 - **Dlaczego bez FCM:** projekt nie ma jeszcze pliku `google-services.json` (konto Firebase), więc serwer wysyła pushe tylko na sucho. Zamiast czekać, telefon sam pyta serwer o otwarte przypomnienia: po wysłaniu zdarzenia, po odpowiedzi, po otwarciu aplikacji i tuż po najbliższym `nextReminderAt` (WorkManager). Serwer pozostaje źródłem prawdy – telefon niczego nie liczy, tylko pokazuje. Push FCM, gdy zostanie podłączony, tylko przyspieszy to samo pobranie.
