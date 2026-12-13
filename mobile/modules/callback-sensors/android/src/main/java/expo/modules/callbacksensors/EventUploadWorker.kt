@@ -18,8 +18,9 @@ class EventUploadWorker(context: Context, params: WorkerParameters) : Worker(con
 
   override fun doWork(): Result {
     val context = applicationContext
+    var sent = false
     while (!isStopped) {
-      val event = EventOutbox.peek(context) ?: return Result.success()
+      val event = EventOutbox.peek(context) ?: break
       val outcome = try {
         send(context, event)
       } catch (e: IOException) {
@@ -28,13 +29,19 @@ class EventUploadWorker(context: Context, params: WorkerParameters) : Worker(con
         return Result.retry()
       }
       when (outcome) {
-        Outcome.SENT, Outcome.REJECTED -> EventOutbox.remove(context, event.getString("eventId"))
+        Outcome.SENT -> {
+          EventOutbox.remove(context, event.getString("eventId"))
+          sent = true
+        }
+        Outcome.REJECTED -> EventOutbox.remove(context, event.getString("eventId"))
         // Zdarzenia zostają w buforze; zalogowanie planuje wysyłkę od nowa.
         Outcome.NO_SESSION -> return Result.success()
         Outcome.RETRY_LATER -> return Result.retry()
       }
     }
-    return Result.retry()
+    // P1-12: nowe zdarzenie mogło otworzyć, rozszerzyć albo zamknąć przypomnienie (oddzwonienie).
+    if (sent) ReminderSync.schedule(context)
+    return if (isStopped) Result.retry() else Result.success()
   }
 
   private fun send(context: Context, event: JSONObject): Outcome {
@@ -60,6 +67,11 @@ class EventUploadWorker(context: Context, params: WorkerParameters) : Worker(con
         val priority = body?.optString("priority")?.takeIf { it.isNotEmpty() && it != "null" }
         Log.i(SensorEventStore.TAG, "Wysłano $type: $status ${priority ?: ""}")
         EventUploader.markSent(context, type, status, priority)
+        // CRITICAL i HIGH pokazuje przypomnienie (jedno na osobę); MEDIUM i LOW – zwykłe powiadomienie.
+        if (status == "PROCESSED" && (priority == "MEDIUM" || priority == "LOW")) {
+          val sender = event.optString("sender").takeIf { it.isNotEmpty() && it != "null" }
+          CallbackNotifications.showEvent(context, event.getString("eventId"), type, sender, priority)
+        }
         Outcome.SENT
       }
       401, 403 -> Outcome.NO_SESSION

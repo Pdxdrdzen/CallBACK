@@ -14,6 +14,9 @@
   <uses-permission android:name="android.permission.READ_PHONE_STATE" />
   <uses-permission android:name="android.permission.READ_CALL_LOG" />
 
+  <!-- P1-12: powiadomienia o przypomnieniach (Android 13+ pyta użytkownika) -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
   <application>
 
     <receiver
@@ -32,6 +35,11 @@
         <action android:name="android.intent.action.PHONE_STATE" />
       </intent-filter>
     </receiver>
+
+    <!-- P1-12: przyciski „Zareagowałem” / „Nie” na powiadomieniu z przypomnieniem -->
+    <receiver
+      android:name="expo.modules.callbacksensors.ReminderActionReceiver"
+      android:exported="false" />
 
     <!-- Źródło C: połączenia przychodzące przez rolę ROLE_CALL_SCREENING (Android 10+) -->
     <service

@@ -1,5 +1,6 @@
 package expo.modules.callbacksensors
 
+import android.content.Context
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -13,17 +14,22 @@ object ApiClient {
   private const val READ_TIMEOUT_MS = 15_000
 
   @Throws(IOException::class)
-  fun postJson(url: String, json: JSONObject, bearer: String?): Response {
+  fun postJson(url: String, json: JSONObject, bearer: String?): Response = request("POST", url, json, bearer)
+
+  @Throws(IOException::class)
+  fun request(method: String, url: String, json: JSONObject?, bearer: String?): Response {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
-      connection.requestMethod = "POST"
+      connection.requestMethod = method
       connection.connectTimeout = CONNECT_TIMEOUT_MS
       connection.readTimeout = READ_TIMEOUT_MS
-      connection.doOutput = true
-      connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
       connection.setRequestProperty("Accept", "application/json")
       if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
-      connection.outputStream.use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
+      if (json != null) {
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        connection.outputStream.use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
+      }
 
       val code = connection.responseCode
       val stream = if (code >= 400) connection.errorStream else connection.inputStream
@@ -32,5 +38,21 @@ object ApiClient {
     } finally {
       connection.disconnect()
     }
+  }
+
+  /**
+   * Żądanie z tokenem zalogowanego konta (P1-12): po 401 jedno odświeżenie i ponowienie.
+   * @return null, gdy nie ma sesji (trzeba się zalogować).
+   */
+  @Throws(IOException::class)
+  fun authorized(context: Context, method: String, path: String, json: JSONObject? = null): Response? {
+    val baseUrl = SessionStore.baseUrl(context) ?: return null
+    var token = SessionStore.accessToken(context) ?: return null
+    var response = request(method, baseUrl + path, json, token)
+    if (response.code == 401) {
+      token = SessionStore.accessToken(context, rejectedToken = token) ?: return null
+      response = request(method, baseUrl + path, json, token)
+    }
+    return response
   }
 }

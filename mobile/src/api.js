@@ -139,6 +139,10 @@ export const api = {
   updateContact: (id, contact) => authorized(`/api/v1/contacts/${id}`, { method: 'PUT', body: contact }),
   deleteContact: (id) => authorized(`/api/v1/contacts/${id}`, { method: 'DELETE' }),
 
+  // P1-12: otwarte przypomnienia i odpowiedź (YES / NO / CALLED_BACK)
+  reminders: () => authorized('/api/v1/reminders'),
+  answerReminder: (id, answer) => authorized(`/api/v1/reminders/${id}/answer`, { method: 'POST', body: { answer } }),
+
   keywords: () => authorized('/api/v1/keywords/get'),
   createKeyword: (keyword, level) =>
     authorized('/api/v1/keywords/create', { method: 'POST', body: { keyword, level } }),
