@@ -57,6 +57,17 @@ class CallbackSensorsModule : Module() {
       SetupCheck.setAutostartConfirmed(context, confirmed)
     }
 
+    // --- P1-11: reguły powiadomień -> kanały Androida ---------------------------------------------
+
+    Function("setNotificationRules") { rules: List<Map<String, Any?>> ->
+      NotificationRules.replace(context, rules)
+    }
+
+    /** Krótki dźwięk/wibracja próbna z kanału danego poziomu. */
+    Function("previewNotification") { level: String ->
+      CallbackNotifications.showPreview(context, level)
+    }
+
     AsyncFunction("getRecentEvents") {
       SensorEventStore.readAll(context)
     }
@@ -83,6 +94,7 @@ class CallbackSensorsModule : Module() {
       EventUploader.clearStatus(context)
       ContactBook.clear(context)
       ReminderSync.cancel(context)
+      NotificationRules.clear(context)
       refreshToken
     }
 

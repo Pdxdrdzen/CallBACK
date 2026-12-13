@@ -97,6 +97,10 @@ export default function PanelScreen({ reminders, upload, phone, contacts, keywor
         )}
       </Section>
 
+      <Section title="Powiadomienia" onOpen={() => onOpen('notifications')}>
+        <Text style={styles.note}>Dźwięk, wibracja i „Nie przeszkadzać” dla każdego poziomu.</Text>
+      </Section>
+
       <Section title="Telefon" onOpen={() => onOpen('sensors')}>
         <SetupSummary device={device} upload={upload} onOpen={() => onOpen('sensors')} />
         <Text style={styles.note}>
