@@ -95,6 +95,7 @@ class CallbackSensorsModule : Module() {
       ContactBook.clear(context)
       ReminderSync.cancel(context)
       NotificationRules.clear(context)
+      LocalAlarm.clear(context)
       refreshToken
     }
 

@@ -45,6 +45,12 @@ object EventOutbox {
     file(context).writeText(kept.toString())
   }
 
+  /** P1-13: czy zdarzenie wciąż czeka na potwierdzenie serwera. */
+  fun contains(context: Context, eventId: String): Boolean = synchronized(lock) {
+    val events = load(context)
+    (0 until events.length()).any { events.getJSONObject(it).optString("eventId") == eventId }
+  }
+
   fun count(context: Context): Int = synchronized(lock) { load(context).length() }
 
   fun clear(context: Context) = synchronized(lock) {

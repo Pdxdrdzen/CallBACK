@@ -31,6 +31,7 @@ class EventUploadWorker(context: Context, params: WorkerParameters) : Worker(con
       when (outcome) {
         Outcome.SENT -> {
           EventOutbox.remove(context, event.getString("eventId"))
+          LocalAlarm.resolve(context, event.getString("eventId"))
           sent = true
         }
         Outcome.REJECTED -> EventOutbox.remove(context, event.getString("eventId"))

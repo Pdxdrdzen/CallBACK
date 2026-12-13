@@ -39,6 +39,11 @@
       </intent-filter>
     </receiver>
 
+    <!-- P1-13: lokalny alarm bez internetu (termin z AlarmManager, przyciski na powiadomieniu) -->
+    <receiver
+      android:name="expo.modules.callbacksensors.LocalAlarmReceiver"
+      android:exported="false" />
+
     <!-- P1-12: przyciski „Zareagowałem” / „Nie” na powiadomieniu z przypomnieniem -->
     <receiver
       android:name="expo.modules.callbacksensors.ReminderActionReceiver"
