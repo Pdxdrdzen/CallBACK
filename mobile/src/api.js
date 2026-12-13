@@ -1,9 +1,8 @@
-import { clearSession, saveTokens, tokensFromResponse } from './session';
+import CallbackSensors from '../modules/callback-sensors';
+import { API_URL } from './config';
+import { clearLocalState } from './session';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
-
-/** Odśwież access token, gdy zostało mniej niż tyle ms (zapas na opóźnienie sieci i różnicę zegarów). */
-const REFRESH_MARGIN_MS = 60_000;
+export { API_URL };
 
 export class ApiError extends Error {
   constructor(message, status, fields = {}) {
@@ -18,66 +17,47 @@ export class ApiError extends Error {
   }
 }
 
-// --- Sesja (P1-9) -----------------------------------------------------------------------------
-// Klient sam trzyma tokeny: ekrany nie przekazują już tokenu do każdego wywołania.
+// --- Sesja (P1-9, od P1-10 w module natywnym) ------------------------------------------------
+// Tokeny trzyma i odświeża moduł natywny: zdarzenia wysyła on sam, także przy zamkniętej aplikacji,
+// a refresh token jest jednorazowy, więc może go używać tylko jedno miejsce (P1-8). Moduł odświeża
+// pod blokadą, więc równoległe żądania z JS nie zużyją tego samego tokenu dwa razy.
 
-let tokens = null;
-let refreshing = null;
 let onExpired = () => {};
-
-/** Ustawia tokeny wczytane z SecureStore albo po zalogowaniu (null = wylogowany). */
-export function setTokens(value) {
-  tokens = value;
-}
 
 /** Wywoływane, gdy refresh token przestał działać – aplikacja wraca do ekranu logowania. */
 export function onSessionExpired(callback) {
   onExpired = callback;
 }
 
-/**
- * Jedno odświeżenie naraz. Refresh token jest jednorazowy (P1-8): dwa równoległe odświeżenia tym
- * samym tokenem serwer uznałby za kradzież i unieważnił sesję. Kolejne wywołania czekają na wynik.
- */
-function refreshTokens() {
-  if (!refreshing) {
-    refreshing = (async () => {
-      const current = tokens;
-      if (!current?.refreshToken) throw new ApiError('Sesja wygasła, zaloguj się ponownie', 401);
-      try {
-        const response = await send('/api/v1/auth/refresh', {
-          method: 'POST',
-          body: { refreshToken: current.refreshToken },
-        });
-        tokens = tokensFromResponse(response);
-        await saveTokens(tokens);
-      } catch (e) {
-        if (e.unauthorized) {
-          tokens = null;
-          await clearSession();
-          onExpired();
-        }
-        throw e;
-      }
-    })().finally(() => {
-      refreshing = null;
-    });
+/** Czy na telefonie jest zalogowane konto. */
+export function hasSession() {
+  return CallbackSensors.hasSession();
+}
+
+/** @param rejectedToken token odrzucony przez serwer (401) – wymusza odświeżenie. */
+async function accessToken(rejectedToken = null) {
+  let token;
+  try {
+    token = await CallbackSensors.getAccessToken(rejectedToken);
+  } catch {
+    throw new ApiError('Brak połączenia z serwerem', 0);
   }
-  return refreshing;
+  if (!token) {
+    await clearLocalState();
+    onExpired();
+    throw new ApiError('Sesja wygasła, zaloguj się ponownie', 401);
+  }
+  return token;
 }
 
 async function authorized(path, options = {}) {
-  if (refreshing) await refreshing;
-  if (tokens && tokens.expiresAt - Date.now() < REFRESH_MARGIN_MS) {
-    await refreshTokens();
-  }
+  const token = await accessToken();
   try {
-    return await send(path, { ...options, accessToken: tokens?.accessToken });
+    return await send(path, { ...options, accessToken: token });
   } catch (e) {
     // Access token mógł wygasnąć mimo zapasu (uśpiony telefon) – jedno odświeżenie i ponowienie.
-    if (e.status !== 401 || !tokens) throw e;
-    await refreshTokens();
-    return send(path, { ...options, accessToken: tokens.accessToken });
+    if (e.status !== 401) throw e;
+    return send(path, { ...options, accessToken: await accessToken(token) });
   }
 }
 
@@ -124,9 +104,7 @@ function safeJson(text) {
 
 async function signIn(path, body) {
   const response = await send(path, { method: 'POST', body });
-  tokens = tokensFromResponse(response);
-  await saveTokens(tokens);
-  return tokens;
+  await CallbackSensors.setSession(API_URL, response.accessToken, response.refreshToken, response.expiresIn ?? 900);
 }
 
 export const api = {
@@ -134,11 +112,13 @@ export const api = {
   register: (email, password, phoneNumber) =>
     signIn('/api/v1/auth/register', { email, password, phoneNumber }),
 
-  /** Unieważnia refresh token na serwerze; błąd sieci nie blokuje wylogowania na telefonie. */
+  /**
+   * Usuwa sesję i bufor niewysłanych zdarzeń z telefonu, potem unieważnia refresh token na serwerze;
+   * błąd sieci nie blokuje wylogowania na telefonie.
+   */
   logout: async () => {
-    const refreshToken = tokens?.refreshToken;
-    tokens = null;
-    await clearSession();
+    const refreshToken = await CallbackSensors.clearSession();
+    await clearLocalState();
     if (refreshToken) {
       try {
         await send('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } });

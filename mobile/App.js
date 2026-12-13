@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CallbackSensors from './modules/callback-sensors';
-import { api, onSessionExpired, setTokens } from './src/api';
-import { loadSession, markSetupDone } from './src/session';
+import { api, hasSession, onSessionExpired } from './src/api';
+import { isSetupDone, markSetupDone, migrateLegacyTokens } from './src/session';
 import { colors, space, type } from './src/theme';
 import { Button, Logo, Notice, Steps } from './src/ui';
 import AuthScreen from './src/screens/AuthScreen';
@@ -38,6 +38,7 @@ function Main() {
   const [loadError, setLoadError] = useState(null);
   const [device, setDevice] = useState(null);
   const [events, setEvents] = useState([]);
+  const [upload, setUpload] = useState(null);
   const scrollRef = useRef(null);
 
   // Koniec sesji: wylogowanie albo refresh token odrzucony przez serwer (P1-9).
@@ -77,6 +78,7 @@ function Main() {
     try {
       setDevice(CallbackSensors.getStatus());
       setEvents(await CallbackSensors.getRecentEvents());
+      setUpload(CallbackSensors.getUploadStatus());
     } catch {
       setDevice(null);
     }
@@ -84,23 +86,33 @@ function Main() {
 
   useEffect(() => {
     onSessionExpired(resetToAuth);
-    loadSession().then(({ tokens, setupDone }) => {
-      if (!tokens) {
+    (async () => {
+      await migrateLegacyTokens();
+      if (!hasSession()) {
         setPhase('auth');
         return;
       }
-      setTokens(tokens);
-      setPhase(setupDone ? 'app' : 'setup-contacts');
+      setPhase((await isSetupDone()) ? 'app' : 'setup-contacts');
       reload();
-    });
+    })();
     refreshDevice();
+    // Otwarcie aplikacji = dobra chwila, żeby wysłać zaległe zdarzenia bez czekania na kolejną próbę.
+    CallbackSensors.flushUploads();
+    let timer = null;
     const sub = CallbackSensors.addListener('onSensorEvent', (event) => {
       setEvents((prev) => [event, ...prev].slice(0, 200));
+      // Wysyłka trwa chwilę – stan odświeżany z opóźnieniem.
+      clearTimeout(timer);
+      timer = setTimeout(() => setUpload(CallbackSensors.getUploadStatus()), 3000);
     });
     const appSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshDevice();
+      if (state === 'active') {
+        CallbackSensors.flushUploads();
+        refreshDevice();
+      }
     });
     return () => {
+      clearTimeout(timer);
       sub.remove();
       appSub.remove();
     };
@@ -210,7 +222,7 @@ function Main() {
   } else if (tab === 'keywords') {
     body = <KeywordsScreen kicker="słowa" keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} />;
   } else if (tab === 'sensors') {
-    body = <SensorsScreen device={device} events={events} onRefresh={refreshDevice} onClear={clearEvents} />;
+    body = <SensorsScreen device={device} events={events} upload={upload} onRefresh={refreshDevice} onClear={clearEvents} />;
   } else {
     body = (
       <PanelScreen

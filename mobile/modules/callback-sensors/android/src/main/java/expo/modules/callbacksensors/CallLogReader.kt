@@ -72,7 +72,7 @@ object CallLogReader {
       }
 
       val hidden = presentation != CallLog.Calls.PRESENTATION_ALLOWED || number.isNullOrBlank()
-      SensorEventStore.record(
+      val eventId = SensorEventStore.record(
         context,
         kind = "CALL_LOG",
         source = "CALL_LOG",
@@ -85,8 +85,22 @@ object CallLogReader {
           "presentation" to presentationName(presentation)
         )
       )
+      apiType(type)?.let { apiType ->
+        EventUploader.submit(context, eventId, apiType, if (hidden) null else number, null, date)
+      }
       return true
     }
+  }
+
+  /**
+   * Typ zdarzenia w API (P1-10). Odrzucone i poczta głosowa to dla użytkownika też połączenie, na które
+   * nie odpowiedział. Zablokowane przez system celowo pomijamy – użytkownik sam zdecydował o blokadzie.
+   */
+  private fun apiType(type: Int): String? = when (type) {
+    CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE, CallLog.Calls.VOICEMAIL_TYPE -> "MISSED_CALL"
+    CallLog.Calls.INCOMING_TYPE -> "ANSWERED_CALL"
+    CallLog.Calls.OUTGOING_TYPE -> "OUTGOING_CALL"
+    else -> null
   }
 
   fun typeName(type: Int): String = when (type) {

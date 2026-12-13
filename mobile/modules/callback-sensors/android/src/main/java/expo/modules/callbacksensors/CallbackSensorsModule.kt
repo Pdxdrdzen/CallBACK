@@ -53,6 +53,37 @@ class CallbackSensorsModule : Module() {
       SensorEventStore.clear(context)
     }
 
+    // --- P1-10: sesja i wysyłka zdarzeń ------------------------------------------------------------
+
+    AsyncFunction("setSession") { baseUrl: String, accessToken: String, refreshToken: String, expiresIn: Double ->
+      SessionStore.save(context, baseUrl, accessToken, refreshToken, expiresIn.toLong())
+      EventUploader.clearStatus(context)
+      EventUploader.schedule(context, restart = true)
+    }
+
+    AsyncFunction("getAccessToken") { rejectedToken: String? ->
+      SessionStore.accessToken(context, rejectedToken)
+    }
+
+    AsyncFunction("clearSession") {
+      val refreshToken = SessionStore.clear(context)
+      EventOutbox.clear(context)
+      EventUploader.clearStatus(context)
+      refreshToken
+    }
+
+    Function("hasSession") {
+      SessionStore.hasSession(context)
+    }
+
+    Function("getUploadStatus") {
+      EventUploader.status(context)
+    }
+
+    Function("flushUploads") {
+      if (SessionStore.hasSession(context)) EventUploader.schedule(context, restart = true)
+    }
+
     Function("requestCallScreeningRole") {
       val roleManager = callScreeningRole(context) ?: return@Function false
       if (!roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) return@Function false
