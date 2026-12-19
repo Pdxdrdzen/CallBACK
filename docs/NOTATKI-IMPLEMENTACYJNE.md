@@ -195,7 +195,7 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 
 - **Problem:** hasła do bazy i brokera były wpisane wprost w `docker-compose.yml`, `application.properties`, `build.gradle` i README – trafiały do repozytorium i do każdego zrzutu ekranu konfiguracji.
 - **Decyzja:** jeden plik `.env` w katalogu głównym, w `.gitignore`; w repozytorium tylko wzór `.env.example` z wartościami „zmien-to-haslo”.
-  - `docker compose` czyta `.env` sam. Zmienne mają postać `${DB_PASSWORD:?brak DB_PASSWORD w pliku .env}`, więc bez pliku Compose kończy się czytelnym błędem, a nie startuje bazy z pustym hasłem.
+  - `docker compose` czyta `.env` sam; w pliku są zwykłe odwołania `${DB_PASSWORD}`. Rozważana była postać `${DB_PASSWORD:?komunikat}` (Compose przerywa start bez pliku), ale odrzucona – plik konfiguracji ma być czytelny także jako ilustracja w pracy. Bez `.env` Compose pokazuje ostrzeżenie o pustej zmiennej, a obraz PostgreSQL i tak odmawia startu bez hasła.
   - Spring Boot nie czyta `.env` sam z siebie; `spring.config.import=optional:file:../.env[.properties]` każe mu potraktować plik jak zwykłe `properties` (format `KLUCZ=wartość` jest ten sam). `optional:` – bez pliku zmienne można podać jako zmienne środowiskowe (np. na serwerze).
   - Bez wartości domyślnych w `application.properties` – inaczej hasło dalej byłoby w repozytorium.
   - Healthcheck bazy używa zmiennych z kontenera (`$${POSTGRES_USER}`), więc nie powtarza nazwy użytkownika.

@@ -6,8 +6,8 @@ services:
     container_name: callback-db
     environment:
       POSTGRES_DB: callback_db
-      POSTGRES_USER: ${DB_USER:?brak DB_USER w pliku .env}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?brak DB_PASSWORD w pliku .env}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -30,8 +30,8 @@ services:
     image: rabbitmq:3-management
     container_name: callback-rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?brak RABBITMQ_USERNAME w pliku .env}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?brak RABBITMQ_PASSWORD w pliku .env}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
       - "127.0.0.1:5672:5672"   # protokół AMQP (backend)
       - "127.0.0.1:15672:15672" # panel administracyjny w przeglądarce
