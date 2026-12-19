@@ -21,6 +21,9 @@ mobile/web-build/
 .vscode/*
 !.vscode/settings.json
 
+# Dane dostępowe (P2-6) – tylko lokalnie; wzór w .env.example
+.env
+
 # Docker & Database
 pgdata/
 rabbitmq_data/

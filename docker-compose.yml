@@ -1,19 +1,21 @@
+# Dane dostępowe (użytkownicy i hasła) są w pliku .env obok tego pliku – poza repozytorium.
+# Wzór: .env.example. Porty są otwarte tylko dla tego komputera (127.0.0.1), nie dla sieci.
 services:
   db:
     image: postgres:15
     container_name: callback-db
     environment:
       POSTGRES_DB: callback_db
-      POSTGRES_USER: callback_user
-      POSTGRES_PASSWORD: callback_password
+      POSTGRES_USER: ${DB_USER:?brak DB_USER w pliku .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?brak DB_PASSWORD w pliku .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
       - callback-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U callback_user -d callback_db -t 3"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -t 3"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -28,11 +30,11 @@ services:
     image: rabbitmq:3-management
     container_name: callback-rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: callback_user
-      RABBITMQ_DEFAULT_PASS: callback_password
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?brak RABBITMQ_USERNAME w pliku .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?brak RABBITMQ_PASSWORD w pliku .env}
     ports:
-      - "5672:5672"   # AMQP protocol port
-      - "15672:15672" # Management UI port
+      - "127.0.0.1:5672:5672"   # protokół AMQP (backend)
+      - "127.0.0.1:15672:15672" # panel administracyjny w przeglądarce
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:

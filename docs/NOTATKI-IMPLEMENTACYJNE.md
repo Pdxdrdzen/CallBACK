@@ -13,6 +13,12 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.24. Docker Desktop nie startuje – stary plik gniazda `dockerInference` (2026-12-19, P2-6)
+
+- **Objaw:** Docker Desktop 4.67 zamyka się zaraz po starcie z komunikatem „unexpected error”; `docker` nie łączy się z silnikiem, a dystrybucja WSL `docker-desktop` pozostaje zatrzymana.
+- **Przyczyna (z logu `%LOCALAPPDATA%\Docker\log\host\com.docker.backend.exe.log`):** „initializing Inference manager: listening on …\Docker\run\dockerInference: … The file cannot be accessed by the system”. W katalogu `run` został plik gniazda (reparse point) z 16.12.2026 po wcześniejszym, nieczystym zamknięciu Dockera, a nowy start nie potrafi go zastąpić.
+- **Rozwiązanie:** po stronie użytkownika – zamknąć Docker Desktop, skasować ten plik (albo zrestartować komputer) i uruchomić Dockera ponownie. Nie dotyczy kodu projektu; wpis zostawiony, bo blokuje uruchomienie bazy i brokera.
+
 ### 1.23. Wylogowanie po instalacji nowej wersji – zgubiony refresh token (2026-12-13, P1-11)
 
 - **Kontekst:** instalacja nowej wersji aplikacji (`adb install -r`) w chwili, gdy telefon po wybudzeniu odświeżał access token.
@@ -184,6 +190,17 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.37. Dane dostępowe w pliku `.env` (2026-12-19, P2-6)
+
+- **Problem:** hasła do bazy i brokera były wpisane wprost w `docker-compose.yml`, `application.properties`, `build.gradle` i README – trafiały do repozytorium i do każdego zrzutu ekranu konfiguracji.
+- **Decyzja:** jeden plik `.env` w katalogu głównym, w `.gitignore`; w repozytorium tylko wzór `.env.example` z wartościami „zmien-to-haslo”.
+  - `docker compose` czyta `.env` sam. Zmienne mają postać `${DB_PASSWORD:?brak DB_PASSWORD w pliku .env}`, więc bez pliku Compose kończy się czytelnym błędem, a nie startuje bazy z pustym hasłem.
+  - Spring Boot nie czyta `.env` sam z siebie; `spring.config.import=optional:file:../.env[.properties]` każe mu potraktować plik jak zwykłe `properties` (format `KLUCZ=wartość` jest ten sam). `optional:` – bez pliku zmienne można podać jako zmienne środowiskowe (np. na serwerze).
+  - Bez wartości domyślnych w `application.properties` – inaczej hasło dalej byłoby w repozytorium.
+  - Healthcheck bazy używa zmiennych z kontenera (`$${POSTGRES_USER}`), więc nie powtarza nazwy użytkownika.
+- **Przy okazji (zakres P2-6):** porty kontenerów tylko na `127.0.0.1` – baza i broker nie są widoczne z sieci lokalnej, a backend łączy się z `localhost`; `show-sql=false` (zapytania SQL z danymi nie trafiają do logu); logi Flyway z DEBUG na INFO.
+- **Zgodność:** lokalny `.env` ma dotychczasowe wartości, bo istniejące wolumeny PostgreSQL i RabbitMQ zapamiętały użytkownika i hasło przy pierwszym starcie – zmiana hasła wymaga zmiany w bazie albo nowego wolumenu.
 
 ### 2.36. Testy klasyfikacji w dwóch warstwach (2026-12-13, P1-1)
 
