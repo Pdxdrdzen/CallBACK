@@ -1,0 +1,30 @@
+@startuml 07-sekwencja-pilna-wiadomosc
+!include _styl.iuml
+skinparam sequenceMessageAlign center
+autonumber
+hide footbox
+
+actor "Nadawca\n(babcia, kontakt\nkrytyczny)" as N
+participant "Telefon\nużytkownika" as T
+participant "Serwer\nCallBACK" as S
+actor "Użytkownik" as U
+
+N -> T : SMS „ok”
+T -> T : zapis zdarzenia w buforze
+T -> S : przekazanie zdarzenia
+S -> S : rola kontaktu: 80 pkt\n→ poziom krytyczny
+S -> S : otwarcie przypomnienia
+S --> T : potwierdzenie i poziom
+T -> U : alarm mimo „Nie przeszkadzać”\n(„Oddzwoń” / „Zareagowałem”)
+
+loop dopóki brak reakcji, co 5 minut
+  S --> T : przypomnienie
+  T -> U : „Babcia napisała 5 min temu”
+end
+
+U -> T : „Zareagowałem”
+T -> S : odpowiedź TAK
+S -> S : zamknięcie przypomnienia
+S --> T : przypomnienie zamknięte
+T -> T : usunięcie powiadomienia
+@enduml

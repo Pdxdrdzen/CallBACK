@@ -1,0 +1,29 @@
+@startuml 05-architektura
+!pragma layout smetana
+!include _styl.iuml
+
+node "Telefon z Androidem" as phone {
+  component "Aplikacja CallBACK\n(React Native)\n— ekrany: panel, kontakty,\nsłowa, powiadomienia" as ui
+  component "Moduł natywny (Kotlin)\n— odbiór SMS-ów i połączeń\n— bufor zdarzeń\n— powiadomienia i alarm lokalny" as native
+}
+
+node "Serwer" as server {
+  component "Backend Spring Boot\n— REST API (JWT)\n— klasyfikacja priorytetu\n— monitor przypomnień\n— Outbox" as backend
+}
+
+node "Kontenery Docker" as docker {
+  database "PostgreSQL\n(dane użytkowników,\nzdarzenia, przypomnienia)" as db
+  queue "RabbitMQ\n(kolejka powiadomień)" as mq
+}
+
+cloud "Firebase Cloud\nMessaging (Google)" as fcm
+
+ui -- native : wywołania\nmodułu
+ui --> backend : HTTPS, JSON\n(konfiguracja)
+native --> backend : HTTPS, JSON\n(zdarzenia, przypomnienia)
+backend --> db : JDBC
+backend --> mq : AMQP
+mq --> backend : odbiór\nwiadomości
+backend ..> fcm : HTTPS\n(w wersji testowej\nsymulacja)
+fcm ..> native : push
+@enduml

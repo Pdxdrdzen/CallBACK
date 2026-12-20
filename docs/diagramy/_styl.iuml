@@ -1,0 +1,9 @@
+' Wspólny wygląd diagramów do pracy: czarno-biały, bez cieni, czytelny po wydruku.
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam dpi 200
+skinparam roundCorner 8
+skinparam ArrowColor black
+skinparam backgroundColor white

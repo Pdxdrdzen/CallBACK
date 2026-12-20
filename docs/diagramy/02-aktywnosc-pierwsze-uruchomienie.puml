@@ -1,0 +1,26 @@
+@startuml 02-aktywnosc-pierwsze-uruchomienie
+!include _styl.iuml
+
+
+start
+:Otwarcie aplikacji CallBACK;
+if (Użytkownik ma konto?) then (tak)
+  :Logowanie e-mailem i hasłem;
+else (nie)
+  :Rejestracja konta;
+endif
+:Nadanie uprawnień:\nSMS, rejestr połączeń,\nkontakty, powiadomienia;
+:Dodanie kontaktów\ni nadanie im ról\n(krytyczny ... brak);
+:Dodanie słów alarmowych\nz poziomem ważności;
+if (Zmienić dźwięki\nlub wibracje?) then (tak)
+  :Ustawienie dźwięku i wibracji\ndla poziomów;
+  :Odsłuchanie powiadomienia próbnego;
+else (nie)
+endif
+repeat
+  :Ekran „Czy CallBACK będzie działać”;
+  backward :Otwarcie wskazanego ustawienia\ntelefonu i poprawienie go\n(np. bateria, autostart,\n„Nie przeszkadzać”);
+repeat while (Są problemy?) is (tak) not (nie)
+:CallBACK czuwa w tle;
+stop
+@enduml

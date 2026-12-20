@@ -1,0 +1,50 @@
+@startuml 03-aktywnosc-pilne-zdarzenie
+!include _styl.iuml
+
+
+|Telefon|
+start
+:SMS albo nieodebrane połączenie;
+:Zapisanie zdarzenia\nw buforze na telefonie;
+:Wysłanie zdarzenia na serwer;
+if (Serwer potwierdził w 10 s?) then (tak)
+else (nie)
+  if (Nadawca jest kontaktem\nkrytycznym?) then (tak)
+    :Alarm lokalny „Pilne”,\npowtarzany co 5 min;
+  else (nie)
+  endif
+  :Ponowienie wysyłki\npo powrocie sieci;
+  note right: alarm lokalny znika,\ngdy serwer przyjmie zdarzenie
+endif
+
+|Serwer|
+:Rozpoznanie nadawcy\nwśród kontaktów;
+:Punkty za rolę kontaktu;
+if (SMS od znanego kontaktu\nlub opcja dla nieznanych\nnumerów włączona?) then (tak)
+  :Punkty za najsilniejsze\nsłowo alarmowe w treści;
+else (nie)
+endif
+:Suma punktów → poziom\n(krytyczny ≥ 80, wysoki ≥ 50,\nśredni ≥ 25, niski);
+if (Poziom krytyczny\nlub wysoki?) then (tak)
+  :Otwarcie przypomnienia dla tej osoby\nalbo dołączenie zdarzenia\ndo już otwartego;
+else (nie)
+endif
+
+|Telefon|
+:Powiadomienie w kanale danego poziomu\n(krytyczny: alarm mimo „Nie przeszkadzać”);
+
+|Użytkownik|
+repeat
+  if (Reakcja?) then („Zareagowałem”\nlub oddzwonienie)
+    |Serwer|
+    :Zamknięcie przypomnienia;
+    stop
+  else (brak)
+    |Serwer|
+    :Po interwale (5 min krytyczny,\n30 min wysoki) ponowne\npowiadomienie z czasem od zdarzenia;
+  endif
+repeat while (Przypomnienie wysokie\nstarsze niż 12 h?) is (nie)
+->tak;
+:Przypomnienie wygasa,\nzdarzenie zostaje w historii;
+stop
+@enduml
