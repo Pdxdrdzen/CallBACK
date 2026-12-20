@@ -1,0 +1,29 @@
+@startuml 03b-aktywnosc-serwer
+!include _styl.iuml
+
+start
+:Przyjęcie zdarzenia z telefonu;
+if (Zdarzenie o tym identyfikatorze\njuż przyjęte?) then (tak)
+  :Zwrócenie poprzedniego wyniku\n(bez duplikatu);
+  stop
+else (nie)
+endif
+:Rozpoznanie nadawcy wśród kontaktów;
+:Punkty za rolę kontaktu\n(krytyczny 80, wysoki 50, średni 25,\nniski 10, brak lub nieznany 0);
+if (SMS od znanego kontaktu\nlub włączona opcja\ndla nieznanych numerów?) then (tak)
+  :Punkty za najsilniejsze\nsłowo alarmowe w treści\n(55 / 40 / 25);
+else (nie)
+endif
+:Suma punktów → poziom\n(krytyczny ≥ 80, wysoki ≥ 50,\nśredni ≥ 25, niski);
+if (Poziom krytyczny\nlub wysoki?) then (tak)
+  if (Ta osoba ma\notwarte przypomnienie?) then (tak)
+    :Dołączenie zdarzenia\ndo przypomnienia;
+  else (nie)
+    :Otwarcie przypomnienia\ndla tej osoby;
+  endif
+else (nie)
+endif
+:Zapisanie zdarzenia i wyniku;
+:Odpowiedź do telefonu\n(poziom i punkty);
+stop
+@enduml

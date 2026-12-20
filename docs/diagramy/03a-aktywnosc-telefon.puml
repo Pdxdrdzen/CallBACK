@@ -1,0 +1,27 @@
+@startuml 03a-aktywnosc-telefon
+!include _styl.iuml
+
+start
+:SMS albo nieodebrane połączenie;
+:Zapisanie zdarzenia\nw buforze na telefonie;
+:Wysłanie zdarzenia na serwer;
+if (Serwer potwierdził\nw ciągu 10 s?) then (tak)
+  :Usunięcie zdarzenia z bufora;
+else (nie)
+  if (Nadawca jest\nkontaktem krytycznym?) then (tak)
+    :Alarm lokalny „Pilne”\nna kanale krytycznym;
+  else (nie)
+  endif
+  repeat
+    :Ponowienie wysyłki\npo pewnym czasie;
+    if (Alarm lokalny aktywny?) then (tak)
+      :Powtórzenie alarmu co 5 min;
+    else (nie)
+    endif
+  repeat while (Serwer potwierdził?) is (nie) not (tak)
+  :Usunięcie zdarzenia z bufora\ni wyłączenie alarmu lokalnego;
+endif
+:Pobranie poziomu zdarzenia\ni otwartych przypomnień;
+:Powiadomienie w kanale danego poziomu\n(krytyczny: alarm mimo „Nie przeszkadzać”);
+stop
+@enduml

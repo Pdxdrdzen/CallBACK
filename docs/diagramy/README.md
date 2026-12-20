@@ -6,7 +6,9 @@ Diagramy opisują **projekt** systemu (co i dlaczego), a nie szczegóły kodu. �
 |---|---|---|
 | `01-przypadki-uzycia` | przypadków użycia | Diagram przypadków użycia systemu CallBACK |
 | `02-aktywnosc-pierwsze-uruchomienie` | aktywności | Przepływ użytkownika przy pierwszym uruchomieniu aplikacji |
-| `03-aktywnosc-pilne-zdarzenie` | aktywności z torami | Obsługa przychodzącego SMS-a lub nieodebranego połączenia |
+| `03a-aktywnosc-telefon` | aktywności | Obsługa zdarzenia na telefonie, z alarmem lokalnym bez internetu |
+| `03b-aktywnosc-serwer` | aktywności | Nadanie priorytetu zdarzeniu na serwerze |
+| `03c-aktywnosc-uzytkownik` | aktywności | Reakcja użytkownika na pilne zdarzenie i przypomnienia |
 | `04-erd-baza-danych` | związków encji | Schemat bazy danych |
 | `05-architektura` | wdrożenia | Architektura systemu i komunikacja między elementami |
 | `06-stany-przypomnienia` | maszyny stanów | Cykl życia przypomnienia |

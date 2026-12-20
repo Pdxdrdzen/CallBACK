@@ -1,0 +1,23 @@
+@startuml 03c-aktywnosc-uzytkownik
+!include _styl.iuml
+
+start
+:Powiadomienie o pilnym zdarzeniu\n(„Oddzwoń” / „Zareagowałem” / „Nie”);
+repeat
+  switch (Reakcja użytkownika?)
+  case („Zareagowałem”)
+    :Przypomnienie zamknięte\njako potwierdzone;
+    stop
+  case (oddzwonił)
+    :Przypomnienie zamknięte\njako oddzwonione;
+    stop
+  case („Nie”)
+    :Odpowiedź zapisana w historii;
+  case (brak reakcji)
+  endswitch
+  :Odczekanie interwału\n(5 min krytyczne, 30 min wysokie);
+  :Ponowne powiadomienie\nz czasem od zdarzenia\n(„Babcia napisała 35 min temu”);
+repeat while (Przypomnienie wysokie\nstarsze niż 12 h?) is (nie) not (tak)
+:Przypomnienie wygasa,\nzdarzenie zostaje w historii;
+stop
+@enduml
