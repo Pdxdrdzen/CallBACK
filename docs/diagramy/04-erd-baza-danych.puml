@@ -5,7 +5,7 @@ hide circle
 skinparam linetype ortho
 skinparam ClassFontStyle bold
 
-' Stan po migracjach V1–V14 (backend/src/main/resources/db/migration).
+' Stan po migracjach V1–V15 (backend/src/main/resources/db/migration).
 ' PK – klucz główny, FK – klucz obcy, U – wartość unikalna.
 
 entity "users\n(użytkownicy)" as users {
@@ -134,6 +134,20 @@ entity "outbox_events\n(zdarzenia do wysłania)" as outbox {
   * payload : JSONB
   * processed : BOOLEAN
   * created_at : TIMESTAMPTZ
+}
+
+entity "phone_verifications\n(potwierdzenia numeru)" as verifications {
+  * id : UUID <<PK>>
+  --
+  * phone_number : VARCHAR(30) <<U>>
+    code_hash : VARCHAR(100)
+    code_expires_at : TIMESTAMPTZ
+  * attempts : INTEGER
+  * last_sent_at : TIMESTAMPTZ
+  * window_start : TIMESTAMPTZ
+  * sent_in_window : INTEGER
+    token_hash : VARCHAR(64) <<U>>
+    token_expires_at : TIMESTAMPTZ
 }
 
 users ||--o{ contacts

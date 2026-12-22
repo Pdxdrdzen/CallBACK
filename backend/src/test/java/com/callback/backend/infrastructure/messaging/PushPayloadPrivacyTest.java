@@ -1,5 +1,6 @@
 package com.callback.backend.infrastructure.messaging;
 
+import com.callback.backend.TestPhones;
 import com.callback.backend.application.push.PushPayload;
 import com.callback.backend.infrastructure.notification.FcmNotificationService;
 import com.callback.backend.infrastructure.persistence.entity.OutboxEventEntity;
@@ -89,7 +90,7 @@ class PushPayloadPrivacyTest {
 
     private String register() throws Exception {
         String body = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"phoneNumber\":\"600100200\"}".formatted(UUID.randomUUID())))
+                        .content("{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"verificationToken\":\"%s\"}".formatted(UUID.randomUUID(), TestPhones.verifiedToken(mockMvc))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return "Bearer " + objectMapper.readTree(body).get("accessToken").asText();
     }

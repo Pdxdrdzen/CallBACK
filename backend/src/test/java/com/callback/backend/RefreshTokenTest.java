@@ -42,7 +42,7 @@ class RefreshTokenTest {
     void setUp() throws Exception {
         email = UUID.randomUUID() + "@test.pl";
         mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"password\":\"Haslo12345!\",\"phoneNumber\":\"600100200\"}".formatted(email)))
+                        .content("{\"email\":\"%s\",\"password\":\"Haslo12345!\",\"verificationToken\":\"%s\"}".formatted(email, TestPhones.verifiedToken(mockMvc))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty());
     }

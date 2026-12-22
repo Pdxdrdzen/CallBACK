@@ -48,7 +48,7 @@ class MissedCallNoticeTest {
     @BeforeEach
     void setUp() throws Exception {
         String body = perform(post("/api/v1/auth/register"), null,
-                "{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"phoneNumber\":\"600100200\"}".formatted(UUID.randomUUID()))
+                "{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"verificationToken\":\"%s\"}".formatted(UUID.randomUUID(), TestPhones.verifiedToken(mockMvc)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         token = "Bearer " + objectMapper.readTree(body).get("accessToken").asText();
         perform(post("/api/v1/contacts"), token, "{\"name\":\"Babcia\",\"phoneNumber\":\"%s\",\"priorityRole\":\"CRITICAL\"}".formatted(BABCIA))

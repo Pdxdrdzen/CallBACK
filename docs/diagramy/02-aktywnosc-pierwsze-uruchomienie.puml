@@ -7,7 +7,11 @@ start
 if (Użytkownik ma konto?) then (tak)
   :Logowanie e-mailem i hasłem;
 else (nie)
-  :Rejestracja konta;
+  repeat
+    :Podanie numeru telefonu;
+    :Wpisanie kodu z SMS-a;
+  repeat while (Kod poprawny?) is (nie) not (tak)
+  :Podanie e-maila\ni dwukrotnie hasła;
 endif
 :Nadanie uprawnień:\nSMS, rejestr połączeń,\nkontakty, powiadomienia;
 :Dodanie kontaktów\ni nadanie im ról\n(krytyczny ... brak);

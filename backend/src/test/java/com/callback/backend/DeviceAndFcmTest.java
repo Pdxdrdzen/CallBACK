@@ -189,7 +189,7 @@ class DeviceAndFcmTest {
 
     private String register(String address) throws Exception {
         String body = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"password\":\"Haslo12345!\",\"phoneNumber\":\"600100200\"}".formatted(address)))
+                        .content("{\"email\":\"%s\",\"password\":\"Haslo12345!\",\"verificationToken\":\"%s\"}".formatted(address, TestPhones.verifiedToken(mockMvc))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return "Bearer " + objectMapper.readTree(body).get("accessToken").asText();
     }

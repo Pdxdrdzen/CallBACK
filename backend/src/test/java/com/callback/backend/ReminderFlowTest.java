@@ -351,8 +351,8 @@ class ReminderFlowTest {
 
     private String register() throws Exception {
         String body = perform(post("/api/v1/auth/register"), null,
-                "{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"phoneNumber\":\"600100200\"}"
-                        .formatted(UUID.randomUUID()))
+                "{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"verificationToken\":\"%s\"}"
+                        .formatted(UUID.randomUUID(), TestPhones.verifiedToken(mockMvc)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + objectMapper.readTree(body).get("accessToken").asText();

@@ -242,6 +242,7 @@ Rozwiązanie (wersja uproszczona):
 
 - **Uwierzytelnianie:** JWT z krótkim czasem życia plus refresh token z rotacją. Sekret wyłącznie ze zmiennej środowiskowej; bez niej aplikacja nie startuje.
 - **Izolacja danych:** każdy zasób jest sprawdzany pod kątem właściciela (ochrona przed IDOR), a odbiorca zdarzenia zawsze pochodzi z tokena.
+- **Rejestracja (P1-17):** najpierw numer telefonu potwierdzony kodem SMS, dopiero potem e-mail i hasło. Kod: 6 cyfr, 10 min, 5 prób. Hasło: co najmniej 8 znaków, mała i wielka litera, cyfra, znak specjalny, wpisywane dwa razy.
 - **Ochrona logowania:** limit prób (Bucket4j) na logowaniu, rejestracji i przyjmowaniu zdarzeń, porównanie hasła w stałym czasie także dla nieistniejącego konta, e-maile normalizowane do małych liter.
 - **Prywatność treści (RODO):**
   - treść SMS-ów zapisana raz;

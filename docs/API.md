@@ -12,10 +12,13 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **Wymagane:** Ważne dane logowania w ciele żądania (zależnie od implementacji Fazy 1, zazwyczaj `email` i `password`).
 * **Akcja testowa:** Skopiuj wygenerowany token (bez cudzysłowów). W Postmanie w zakładce **Authorization** wybierz typ **Bearer Token** i wklej skopiowany ciąg w pole Token. Ten krok jest wymagany dla wszystkich poniższych żądań.
 
-**Rejestracja**
-* **URL:** `POST /api/v1/auth/register`
-* **Body:** `{"email": "jan@example.com", "password": "min8znakow", "phoneNumber": "+48 600 100 200"}` – numer wymagany od migracji V4, walidacja jak w kontaktach.
-* **Response (200):** para tokenów jak przy logowaniu (niżej).
+**Rejestracja (od 2026-12-22, P1-17: trzy żądania)**
+1. `POST /api/v1/auth/phone/code` z `{"phoneNumber": "600 100 200"}` → SMS z 6-cyfrowym kodem i `{"phoneNumber": "+48600100200", "resendAfter": 60, "expiresIn": 600}`. Numer musi być komórkowy (inaczej 400 z `fields.phoneNumber`). Kolejny kod na ten sam numer po 60 s, najwyżej 5 na dobę (429 z `Retry-After`).
+2. `POST /api/v1/auth/phone/verify` z `{"phoneNumber": "+48600100200", "code": "123456"}` → `{"verificationToken": "...", "expiresIn": 1800}`. Zły lub nieaktualny kod → 400 z `fields.code`; po 5 błędach kod przestaje działać.
+3. `POST /api/v1/auth/register` z `{"email": "jan@example.com", "password": "...", "verificationToken": "..."}` → para tokenów jak przy logowaniu (niżej). Numer konta pochodzi z potwierdzenia, nie z treści żądania. Token jest jednorazowy, ale nieudana rejestracja (np. zajęty e-mail) go nie zużywa; nieważny → 400 z `fields.verificationToken`.
+
+* **Hasło:** co najmniej 8 znaków, mała i wielka litera, cyfra i znak specjalny; najwyżej 72 bajty (limit BCrypt). Inaczej 400 z `fields.password`. Logowanie na starsze konta działa bez zmian.
+* **Wysyłka SMS-ów:** `callback.sms.provider=log` (domyślnie) nic nie wysyła, tylko wypisuje kod w logu serwera – wyłącznie do pracy lokalnej. Prawdziwy dostawca to nowa klasa implementująca `SmsGateway`.
 
 **E-mail (od 2026-12-12, P2-4):** przy rejestracji i logowaniu adres jest zapisywany i porównywany małymi literami bez spacji na brzegach – „Jan@Example.PL” i „jan@example.pl” to to samo konto (drugie konto → 409).
 
@@ -48,7 +51,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 | 405 | metoda HTTP nieobsługiwana pod adresem (nagłówek `Allow`) |
 | 409 | duplikat: e-mail przy rejestracji (`fields.email`), numer w kontaktach (`fields.phoneNumber`), słowo kluczowe (`fields.keyword`) |
 | 415 | treść inna niż JSON |
-| 429 | za dużo prób (od P2-1): logowanie 10/min, rejestracja 10/h, odświeżenie 30/min – na adres IP; zdarzenia z telefonu 120/min – na użytkownika. Nagłówek `Retry-After` (sekundy); udane żądania mają `X-RateLimit-Remaining` |
+| 429 | za dużo prób (od P2-1): logowanie 10/min, rejestracja 10/h, wysłanie kodu SMS 10/h, sprawdzenie kodu 30/h, odświeżenie 30/min – na adres IP; zdarzenia z telefonu 120/min – na użytkownika. Nagłówek `Retry-After` (sekundy); udane żądania mają `X-RateLimit-Remaining` |
 | 500 | tylko nieprzewidziana awaria serwera |
 
 ## 1. Moduł Zarządzania Kontaktami (Faza 2.1)

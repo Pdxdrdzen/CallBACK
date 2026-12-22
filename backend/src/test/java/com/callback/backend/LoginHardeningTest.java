@@ -97,7 +97,7 @@ class LoginHardeningTest {
 
     private ResultActions register(String email) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"password\":\"%s\",\"phoneNumber\":\"600100200\"}".formatted(email, PASSWORD)));
+                .content("{\"email\":\"%s\",\"password\":\"%s\",\"verificationToken\":\"%s\"}".formatted(email, PASSWORD, TestPhones.verifiedToken(mockMvc))));
     }
 
     private ResultActions login(String email, String password) throws Exception {

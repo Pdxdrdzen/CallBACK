@@ -1,5 +1,6 @@
 package com.callback.backend.config;
 
+import com.callback.backend.application.auth.PhoneVerificationProperties;
 import com.callback.backend.application.auth.RefreshTokenProperties;
 import com.callback.backend.infrastructure.web.filter.JwtAuthenticationFilter;
 import com.callback.backend.infrastructure.web.filter.RateLimitFilter;
@@ -24,7 +25,7 @@ import java.time.Duration;
 
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties({RefreshTokenProperties.class, RateLimitProperties.class})
+@EnableConfigurationProperties({RefreshTokenProperties.class, PhoneVerificationProperties.class, RateLimitProperties.class})
 @RequiredArgsConstructor
 public class SecurityConfig {
 

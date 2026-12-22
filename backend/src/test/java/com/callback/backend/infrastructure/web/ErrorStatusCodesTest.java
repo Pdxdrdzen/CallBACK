@@ -1,5 +1,6 @@
 package com.callback.backend.infrastructure.web;
 
+import com.callback.backend.TestPhones;
 import com.callback.backend.infrastructure.messaging.OutboxEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,8 +50,8 @@ class ErrorStatusCodesTest {
     private String register(String address) throws Exception {
         String body = mockMvc.perform(json(post("/api/v1/auth/register"), null,
                         """
-                        {"email":"%s","password":"%s","phoneNumber":"600100200"}
-                        """.formatted(address, PASSWORD)))
+                        {"email":"%s","password":"%s","verificationToken":"%s"}
+                        """.formatted(address, PASSWORD, TestPhones.verifiedToken(mockMvc))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + objectMapper.readTree(body).get("accessToken").asText();
@@ -120,8 +121,8 @@ class ErrorStatusCodesTest {
     void duplicateEmailAtRegistrationGives409UnderEmailField() throws Exception {
         mockMvc.perform(json(post("/api/v1/auth/register"), null,
                         """
-                        {"email":"%s","password":"%s","phoneNumber":"600100200"}
-                        """.formatted(email, PASSWORD)))
+                        {"email":"%s","password":"%s","verificationToken":"%s"}
+                        """.formatted(email, PASSWORD, TestPhones.verifiedToken(mockMvc))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.fields.email").exists());
     }

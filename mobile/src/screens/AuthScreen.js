@@ -1,32 +1,28 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api';
 import { space, type } from '../theme';
 import { Button, Field, Logo, Notice } from '../ui';
+import RegisterScreen from './RegisterScreen';
 
 export default function AuthScreen({ onAuthenticated }) {
-  const [mode, setMode] = useState('login');
+  const [registering, setRegistering] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [fields, setFields] = useState({});
+  const cancelRegistration = useCallback(() => setRegistering(false), []);
 
-  const isLogin = mode === 'login';
-  const ready = email && password && (isLogin || phone.trim());
+  if (registering) return <RegisterScreen onAuthenticated={onAuthenticated} onCancel={cancelRegistration} />;
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     setFields({});
     try {
-      if (isLogin) {
-        await api.login(email.trim(), password);
-      } else {
-        await api.register(email.trim(), password, phone.trim());
-      }
-      await onAuthenticated(!isLogin);
+      await api.login(email.trim(), password);
+      await onAuthenticated(false);
     } catch (e) {
       const invalid = e.fields ?? {};
       setFields(invalid);
@@ -44,7 +40,7 @@ export default function AuthScreen({ onAuthenticated }) {
           <Text style={styles.tagline}>Nie przegap ważnych osób.</Text>
         </View>
 
-        <Text accessibilityRole="header" style={styles.mode}>{isLogin ? 'Logowanie' : 'Nowe konto'}</Text>
+        <Text accessibilityRole="header" style={styles.title}>Logowanie</Text>
 
         <Notice>{error}</Notice>
 
@@ -58,41 +54,24 @@ export default function AuthScreen({ onAuthenticated }) {
           placeholder="ty@przyklad.pl"
           error={fields.email}
         />
-        {isLogin ? null : (
-          <Field
-            label="Twój numer telefonu"
-            value={phone}
-            onChangeText={setPhone}
-            autoComplete="tel"
-            keyboardType="phone-pad"
-            placeholder="600 000 000"
-            error={fields.phoneNumber}
-          />
-        )}
         <Field
           label="Hasło"
           value={password}
           onChangeText={setPassword}
           secureTextEntry
-          autoComplete={isLogin ? 'current-password' : 'new-password'}
-          placeholder={isLogin ? '' : 'Co najmniej 8 znaków'}
+          autoComplete="current-password"
           error={fields.password}
         />
 
-        <Button
-          label={isLogin ? 'Zaloguj się' : 'Załóż konto'}
-          onPress={submit}
-          busy={busy}
-          disabled={!ready}
-          style={styles.submit}
-        />
+        <Button label="Zaloguj się" onPress={submit} busy={busy} disabled={!email || !password} style={styles.submit} />
         <Button
           kind="quiet"
-          label={isLogin ? 'Nie mam jeszcze konta' : 'Mam już konto'}
+          label="Nie mam jeszcze konta"
           onPress={() => {
-            setMode(isLogin ? 'register' : 'login');
             setError(null);
             setFields({});
+            setPassword('');
+            setRegistering(true);
           }}
         />
       </ScrollView>
@@ -105,6 +84,6 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', padding: space(5) },
   brand: { marginBottom: space(10) },
   tagline: { ...type.soft, marginTop: space(2) },
-  mode: { ...type.title, marginBottom: space(5) },
+  title: { ...type.title, marginBottom: space(5) },
   submit: { marginTop: space(2), marginBottom: space(2) },
 });

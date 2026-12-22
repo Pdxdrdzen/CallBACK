@@ -5,6 +5,7 @@ import com.callback.backend.common.exception.InvalidCredentialsException;
 import com.callback.backend.common.exception.InvalidFieldException;
 import com.callback.backend.common.exception.InvalidRefreshTokenException;
 import com.callback.backend.common.exception.NotFoundException;
+import com.callback.backend.common.exception.TooManyRequestsException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -87,6 +88,13 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleOptimisticLock(OptimisticLockingFailureException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiError.of("Dane zmieniły się w międzyczasie, spróbuj ponownie"));
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiError> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()))
+                .body(ApiError.of(ex.getMessage()));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

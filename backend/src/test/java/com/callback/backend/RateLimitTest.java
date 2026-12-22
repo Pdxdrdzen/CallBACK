@@ -99,8 +99,8 @@ class RateLimitTest {
 
     private String register(String ip) throws Exception {
         String body = mockMvc.perform(from(ip, post("/api/v1/auth/register"),
-                        "{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"phoneNumber\":\"600100200\"}"
-                                .formatted(UUID.randomUUID())))
+                        "{\"email\":\"%s@test.pl\",\"password\":\"Haslo12345!\",\"verificationToken\":\"%s\"}"
+                                .formatted(UUID.randomUUID(), TestPhones.verifiedToken(mockMvc))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return "Bearer " + objectMapper.readTree(body).get("accessToken").asText();
     }

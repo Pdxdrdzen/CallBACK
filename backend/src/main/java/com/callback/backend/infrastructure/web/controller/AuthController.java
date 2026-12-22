@@ -1,5 +1,10 @@
 package com.callback.backend.infrastructure.web.controller;
 
+import com.callback.backend.application.auth.PhoneVerificationService;
+import com.callback.backend.application.dto.PhoneCodeRequest;
+import com.callback.backend.application.dto.PhoneCodeResponse;
+import com.callback.backend.application.dto.PhoneVerifiedResponse;
+import com.callback.backend.application.dto.PhoneVerifyRequest;
 import com.callback.backend.application.dto.AuthResponse;
 import com.callback.backend.application.dto.LoginRequest;
 import com.callback.backend.application.dto.RefreshTokenRequest;
@@ -19,6 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final PhoneVerificationService phoneVerificationService;
+
+    /** Krok 1 rejestracji: kod SMS na podany numer (P1-17). */
+    @PostMapping("/phone/code")
+    public ResponseEntity<PhoneCodeResponse> sendPhoneCode(@Valid @RequestBody PhoneCodeRequest request) {
+        return ResponseEntity.ok(phoneVerificationService.sendCode(request.phoneNumber()));
+    }
+
+    /** Krok 2: poprawny kod daje jednorazowe potwierdzenie numeru do {@code /register}. */
+    @PostMapping("/phone/verify")
+    public ResponseEntity<PhoneVerifiedResponse> verifyPhone(@Valid @RequestBody PhoneVerifyRequest request) {
+        return ResponseEntity.ok(phoneVerificationService.verify(request.phoneNumber(), request.code()));
+    }
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {

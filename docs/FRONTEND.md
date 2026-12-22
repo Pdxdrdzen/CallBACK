@@ -5,7 +5,7 @@ Stan na 2026-12-22. Od tego dnia aplikacja ma nowy, jasny wygląd i prostszy uk�
 ## Przepływ
 
 ```
-logowanie / rejestracja
+logowanie / rejestracja (numer ──► kod z SMS-a ──► e-mail i hasło)
         │ nowe konto
         ▼
 krok 1: kontakty i ich role  ──►  krok 2: słowa alarmowe  ──►  Start
@@ -16,7 +16,8 @@ Po konfiguracji aplikacja ma cztery zakładki: **Start**, **Kontakty**, **Słowa
 
 | Ekran | Plik | Co robi |
 |---|---|---|
-| Logowanie | `src/screens/AuthScreen.js` | logowanie i rejestracja (z numerem telefonu); błędy z backendu pod polami |
+| Logowanie | `src/screens/AuthScreen.js` | logowanie; błędy z backendu pod polami |
+| Rejestracja (P1-17) | `src/screens/RegisterScreen.js`, `src/password.js` | trzy kroki: numer telefonu, kod z SMS-a (z odliczaniem do ponownej wysyłki), e-mail i hasło z listą wymagań odhaczaną na żywo i powtórzeniem hasła |
 | Start | `src/screens/HomeScreen.js`, `src/screens/RemindersSection.js` | kto czeka na reakcję (Oddzwoń / Zareagowałem / Przypomnij później, krytyczne na górze) i czy CallBACK działa |
 | Kontakty | `src/screens/ContactsScreen.js` | lista od poziomu krytycznego; dodawanie, edycja, usuwanie z potwierdzeniem |
 | Słowa | `src/screens/KeywordsScreen.js` | lista słów, dodawanie z podpowiedziami i poziomem, usuwanie z potwierdzeniem |
@@ -54,6 +55,8 @@ Trzecia wersja (2026-12-22, P1-16). Cel: czytelność i prostota; uzasadnienie z
 
 ## Znane braki
 
+- SMS z kodem jest symulowany: kod widać tylko w logu backendu (linia „SMS (symulacja…)”), dopóki nie zostanie podłączony dostawca SMS-ów.
+- Zmiana numeru w Ustawienia → „Twój numer” nie wymaga jeszcze kodu.
 - Brak odświeżania tokena: po 24 h trzeba zalogować się ponownie (P1-8).
 - Lista kontaktów pobiera jedną stronę do 200 pozycji.
 - Numer telefonu jest zapisywany tak, jak go wpisano; normalizacja do E.164 to P0-5.

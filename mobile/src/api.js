@@ -109,8 +109,11 @@ async function signIn(path, body) {
 
 export const api = {
   login: (email, password) => signIn('/api/v1/auth/login', { email, password }),
-  register: (email, password, phoneNumber) =>
-    signIn('/api/v1/auth/register', { email, password, phoneNumber }),
+  sendPhoneCode: (phoneNumber) => send('/api/v1/auth/phone/code', { method: 'POST', body: { phoneNumber } }),
+  verifyPhoneCode: (phoneNumber, code) =>
+    send('/api/v1/auth/phone/verify', { method: 'POST', body: { phoneNumber, code } }),
+  register: (email, password, verificationToken) =>
+    signIn('/api/v1/auth/register', { email, password, verificationToken }),
 
   /**
    * Usuwa sesję i bufor niewysłanych zdarzeń z telefonu, potem unieważnia refresh token na serwerze;

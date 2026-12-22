@@ -13,6 +13,12 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.26. Pusty ekran aplikacji: Metro słuchało tylko na IPv6 (2026-12-22, P1-16)
+
+- **Objaw:** telefon po USB pokazywał pusty ekran, a w logu był błąd `Couldn't connect to "ws://localhost:8081/…"`, choć Metro odpowiadało w przeglądarce.
+- **Przyczyna:** `expo start --localhost` nasłuchiwało tylko na `[::1]:8081`, a `adb reverse` łączy się z `127.0.0.1`.
+- **Rozwiązanie:** zmienna `NODE_OPTIONS=--dns-result-order=ipv4first` przed startem Metro.
+
 ### 1.25. Emulator: brak miejsca i brak biblioteki `libreactnative.so` (2026-12-22, P1-16)
 
 - **Objaw 1:** gotowy emulator nie startował: „Not enough space to create userdata partition” (12 GB, a na C: było 7,5 GB). **Rozwiązanie:** tymczasowy emulator na innym dysku (`ANDROID_AVD_HOME`, `disk.dataPartition.size=6G`), usunięty po testach.
@@ -196,6 +202,18 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.40. Rejestracja: najpierw potwierdzony numer, potem konto (2026-12-22, P1-17)
+
+- **Problem:** numer był sprawdzany tylko pod względem długości (123456789 przechodziło), nikt nie sprawdzał, czy należy do użytkownika, a z hasła wymagane było tylko 8 znaków.
+- **Decyzja:** trzy kroki: numer → kod SMS → e-mail i hasło. Poprawny kod serwer zamienia na jednorazowy token, a numer konta bierze z tego tokenu. Gdyby aplikacja podawała numer drugi raz przy zakładaniu konta, można by potwierdzić jeden numer, a zapisać inny.
+- **Numer:** przy rejestracji musi być komórkowy (libphonenumber: typ `MOBILE`). W kontaktach zostaje łagodniejsze sprawdzenie, bo ważna osoba może dzwonić z telefonu stacjonarnego.
+- **Zgadywanie kodu:** 6 cyfr to milion możliwości, a jeden kod ma 5 prób, więc szansa trafienia to 5 na milion. Kod działa 10 minut. Błędna próba zapisuje się mimo wyjątku (`noRollbackFor`), a wiersz jest blokowany, więc równoległe żądania nie omijają limitu.
+- **Zasypywanie SMS-ami:** jeden numer dostaje kod najwyżej co 60 s i 5 razy na dobę, a jeden adres IP może poprosić o 10 kodów na godzinę. Nieudana wysyłka nie zużywa limitu numeru.
+- **Przechowywanie:** kod jako BCrypt, bo skrót SHA-256 z 6 cyfr da się odwrócić, sprawdzając wszystkie możliwości; token (256 losowych bitów) jako SHA-256. Wiersze starsze niż doba są usuwane, żeby nie trzymać numerów osób, które nie dokończyły rejestracji.
+- **Hasło:** co najmniej 8 znaków, mała i wielka litera, cyfra, znak specjalny (decyzja autora pracy). Serwer sprawdza to niezależnie od aplikacji. Limit 72 bajtów wynika z BCrypt. Powtórzenie hasła sprawdza tylko aplikacja, bo chroni przed literówką, a nie przed atakiem.
+- **Do sprawdzenia przed użyciem w pracy:** nowsze zalecenia NIST (SP 800-63B) stawiają długość hasła ponad wymóg różnych rodzajów znaków. Źródło nie było tu weryfikowane.
+- **SMS:** interfejs `SmsGateway`; domyślnie symulacja z kodem w logu. Prawdziwy dostawca wymaga konta i opłat, więc czeka na decyzję.
 
 ### 2.39. Jasny, czytelny wygląd aplikacji (2026-12-22, P1-16)
 

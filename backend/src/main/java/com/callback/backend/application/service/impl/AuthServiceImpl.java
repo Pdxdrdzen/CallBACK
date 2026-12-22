@@ -1,5 +1,6 @@
 package com.callback.backend.application.service.impl;
 
+import com.callback.backend.application.auth.PhoneVerificationService;
 import com.callback.backend.application.auth.RefreshTokenService;
 import com.callback.backend.application.dto.AuthResponse;
 import com.callback.backend.application.dto.LoginRequest;
@@ -7,7 +8,7 @@ import com.callback.backend.application.dto.RegisterRequest;
 import com.callback.backend.application.service.AuthService;
 import com.callback.backend.common.exception.ConflictException;
 import com.callback.backend.common.exception.InvalidCredentialsException;
-import com.callback.backend.common.phone.PhoneNumbers;
+import com.callback.backend.common.security.PasswordPolicy;
 import com.callback.backend.common.text.Emails;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
@@ -29,6 +30,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final PhoneVerificationService phoneVerificationService;
 
     /** Hash losowego hasła tym samym koderem (ten sam koszt BCrypt), liczony raz przy starcie. */
     private String dummyPasswordHash;
@@ -42,6 +44,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
 
+        PasswordPolicy.requireHashable(request.password());
         String email = Emails.normalize(request.email());
         if (userJpaRepository.existsByEmail(email)) {
             throw new ConflictException("email", "Użytkownik o podanym adresie email już istnieje.");
@@ -51,7 +54,7 @@ public class AuthServiceImpl implements AuthService {
         UserEntity user = UserEntity.builder()
                 .email(email)
                 .passwordHash(passwordEncoder.encode(request.password()))
-                .phoneNumber(PhoneNumbers.requireE164(request.phoneNumber()))
+                .phoneNumber(phoneVerificationService.consume(request.verificationToken()))
                 .role("STANDARD")
                 .build();
 

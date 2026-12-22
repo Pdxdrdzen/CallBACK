@@ -80,6 +80,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return switch (request.getRequestURI()) {
             case "/api/v1/auth/login" -> new Rule("login", properties.login(), false);
             case "/api/v1/auth/register" -> new Rule("register", properties.register(), false);
+            case "/api/v1/auth/phone/code" -> new Rule("phone-code", properties.phoneCode(), false);
+            case "/api/v1/auth/phone/verify" -> new Rule("phone-verify", properties.phoneVerify(), false);
             case "/api/v1/auth/refresh" -> new Rule("refresh", properties.refresh(), false);
             case "/api/v1/ingestion/events" -> new Rule("events", properties.events(), true);
             default -> null;

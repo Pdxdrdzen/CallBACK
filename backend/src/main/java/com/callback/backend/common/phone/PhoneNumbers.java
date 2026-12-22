@@ -35,6 +35,25 @@ public final class PhoneNumbers {
                 () -> new InvalidFieldException("phoneNumber", "Wprowadź poprawny numer telefonu"));
     }
 
+    /**
+     * Numer do rejestracji: musi istnieć i być komórkowy, bo dostanie SMS z kodem. Tu sprawdzenie jest
+     * ostrzejsze niż w kontaktach (np. 123456789 ma dobrą długość, ale nie jest numerem komórkowym).
+     */
+    public static String requireMobile(String raw) {
+        return toE164(raw).filter(PhoneNumbers::isMobile).orElseThrow(
+                () -> new InvalidFieldException("phoneNumber", "To nie jest numer komórkowy. Sprawdź, czy jest poprawny."));
+    }
+
+    private static boolean isMobile(String e164) {
+        try {
+            PhoneNumberUtil.PhoneNumberType type = UTIL.getNumberType(UTIL.parse(e164, DEFAULT_REGION));
+            return type == PhoneNumberUtil.PhoneNumberType.MOBILE
+                    || type == PhoneNumberUtil.PhoneNumberType.FIXED_LINE_OR_MOBILE;
+        } catch (NumberParseException e) {
+            return false;
+        }
+    }
+
     /** Numer bez prefiksu kraju („600100300” dla „+48600100300”) – tak operatorzy podają go w SMS-ach. */
     public static Optional<String> nationalNumber(String raw) {
         return toE164(raw).map(e164 -> {
