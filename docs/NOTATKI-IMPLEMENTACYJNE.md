@@ -13,6 +13,15 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.23. Wylogowanie po instalacji nowej wersji – zgubiony refresh token (2026-12-13, P1-11)
+
+- **Kontekst:** instalacja nowej wersji aplikacji (`adb install -r`) w chwili, gdy telefon po wybudzeniu odświeżał access token.
+- **Problem:** serwer wydał nowy refresh token i oznaczył stary jako zużyty, ale instalacja zabiła proces, zanim telefon zapisał nowy. Po starcie telefon użył starego tokenu – serwer uznał to za kradzież (ponowne użycie zużytego tokenu, P1-8) i unieważnił całą sesję. W logu: „Ponowne użycie zużytego refresh tokenu … unieważniono 1 tokenów”. Aplikacja pokazała ekran logowania.
+- **Rozwiązanie:** na razie brak – to ryzyko opisane w §2.31. Przy zwykłym używaniu zdarza się rzadko (proces musiałby zginąć w ułamku sekundy między odpowiedzią serwera a zapisem), a skutek to ponowne logowanie, nie utrata danych. Możliwa poprawka na później: krótki okres łaski na serwerze (np. 30 s), w którym poprzedni token zwraca ten sam nowy token zamiast unieważniać sesję.
+- **Do pracy:** tak – przykład kompromisu między bezpieczeństwem (rotacja tokenów, wykrywanie kradzieży) a wygodą.
+
+Przy teście P1-11 jednorazowo zaobserwowano dwie niechciane zmiany reguły krytycznej (inne dźwięki niż kliknięte) zaraz po kliknięciu „posłuchaj”; po ponownym uruchomieniu zmiana → „Przywróć domyślne” działała poprawnie i nie udało się tego powtórzyć – najpewniej stuknięcia z `adb` trafiły w przesunięty ekran.
+
 ### 1.22. Telefon pytał serwer o przypomnienie kilka razy w ciągu pół sekundy (2026-12-13, P1-12)
 
 - **Kontekst:** test powtórnego przypomnienia przy zablokowanym ekranie.
@@ -175,6 +184,15 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.34. Reguły powiadomień a kanały Androida (2026-12-13, P1-11)
+
+- **Źródło prawdy – serwer** (P1-6): reguły są przypisane do konta, więc przetrwają reinstalację i zmianę telefonu. Telefon trzyma kopię, żeby zbudować kanały także bez sieci (P1-13).
+- **Kanał nie daje się zmienić:** od Androida 8 dźwięk, wibrację i „Nie przeszkadzać” ustawia się na kanale, a po jego utworzeniu może je zmienić tylko użytkownik w ustawieniach systemu. Co gorsza, usunięty kanał utworzony ponownie z tym samym identyfikatorem wraca ze starymi ustawieniami. Dlatego zmieniona reguła dostaje nowy identyfikator (`callback_critical_loud_short_dnd`), a stary kanał jest usuwany. Reguła domyślna zachowuje identyfikator z danych pusha (`callback_critical`), żeby FCM (gdy zostanie podłączony) trafiał we właściwy kanał.
+- **Koszt:** zmiana reguły kasuje ręczne poprawki użytkownika w ustawieniach systemowych tego kanału (np. włączone tam „Nie przeszkadzać”). Ekran kontroli (P1-15) pokaże wtedy brak. Przy pushu FCM ze zmienioną regułą serwer musiałby podawać nowy identyfikator kanału – do zrobienia razem z podłączeniem FCM.
+- **Mapowanie:** alarm → dźwięk budzika (`USAGE_ALARM`), ważność wysoka; głośno → dźwięk powiadomienia, ważność wysoka (wyskakuje na ekranie); zwykły → ważność domyślna; cisza → bez dźwięku, a przy braku wibracji ważność niska.
+- **Wartości domyślne na telefonie = na serwerze:** w teście wyszło, że kopia na telefonie miała dla poziomu wysokiego omijanie „Nie przeszkadzać”, a serwer nie – telefon tworzył przez to zbędny kanał. Poprawione; P1-12 tworzył kanał wysoki z omijaniem DND, teraz domyślnie bez (jak na serwerze).
+- **„posłuchaj”:** próbne powiadomienie na kanale poziomu, znika po 15 s – najprostszy sposób, żeby użytkownik usłyszał wybór.
 
 ### 2.33. Ekran kontroli ustawień zamiast przełączania ich za użytkownika (2026-12-13, P1-15)
 

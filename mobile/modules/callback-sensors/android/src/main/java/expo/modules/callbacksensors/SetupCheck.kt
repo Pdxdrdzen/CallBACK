@@ -24,7 +24,7 @@ object SetupCheck {
     val notifications = NotificationManagerCompat.from(context)
     val manager = context.getSystemService(NotificationManager::class.java)
     val critical = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      manager.getNotificationChannel(CallbackNotifications.CHANNEL_CRITICAL)
+      manager.getNotificationChannel(CallbackNotifications.channelFor(context, "CRITICAL"))
     } else null
     val power = context.getSystemService(PowerManager::class.java)
 
@@ -53,7 +53,7 @@ object SetupCheck {
       "criticalChannel" -> listOf(
         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
           .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
-          .putExtra(Settings.EXTRA_CHANNEL_ID, CallbackNotifications.CHANNEL_CRITICAL),
+          .putExtra(Settings.EXTRA_CHANNEL_ID, CallbackNotifications.channelFor(context, "CRITICAL")),
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
       )
       // Systemowe okno „Zezwolić na działanie w tle?” – jedno kliknięcie zamiast szukania na liście.

@@ -18,67 +18,86 @@ import androidx.core.app.NotificationManagerCompat
  * ustawia się na kanale, a nie na pojedynczym powiadomieniu.
  */
 object CallbackNotifications {
-  const val CHANNEL_CRITICAL = "callback_critical"
-  const val CHANNEL_HIGH = "callback_high"
-  const val CHANNEL_MEDIUM = "callback_medium"
-  const val CHANNEL_LOW = "callback_low"
-
   private val LONG_VIBRATION = longArrayOf(0, 800, 400, 800, 400, 800)
   private val SHORT_VIBRATION = longArrayOf(0, 300, 200, 300)
 
-  fun channelFor(level: String?): String = when (level) {
-    "CRITICAL" -> CHANNEL_CRITICAL
-    "HIGH" -> CHANNEL_HIGH
-    "MEDIUM" -> CHANNEL_MEDIUM
-    else -> CHANNEL_LOW
+  /** Kanał dla poziomu – identyfikator zmienia się razem z regułą (P1-11, [NotificationRules]). */
+  fun channelFor(context: Context, level: String?): String {
+    val lvl = level?.takeIf { it in NotificationRules.LEVELS } ?: "LOW"
+    ensureChannels(context)
+    return NotificationRules.channelId(context, lvl)
   }
 
+  /**
+   * Tworzy kanały według reguł użytkownika (P1-11). Dźwięku, wibracji i „Nie przeszkadzać” nie da się
+   * zmienić w istniejącym kanale, więc zmiana reguły = nowy kanał z nowym identyfikatorem, a stary
+   * jest usuwany. Bez reguł z serwera obowiązują wartości domyślne (te same co na serwerze, P1-6).
+   */
   fun ensureChannels(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(NotificationManager::class.java)
-    val alarm = AudioAttributes.Builder()
-      .setUsage(AudioAttributes.USAGE_ALARM)
-      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-      .build()
-    val notification = AudioAttributes.Builder()
-      .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-      .build()
+    val wanted = NotificationRules.LEVELS.associateWith { NotificationRules.rule(context, it) }
+    val wantedIds = wanted.map { (level, rule) -> NotificationRules.channelId(level, rule) }.toSet()
 
-    val critical = NotificationChannel(CHANNEL_CRITICAL, "Krytyczne", NotificationManager.IMPORTANCE_HIGH).apply {
-      description = "Osoby krytyczne i najważniejsze słowa. Dźwięk alarmu, także w trybie Nie przeszkadzać."
-      setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: defaultSound(), alarm)
-      enableVibration(true)
-      vibrationPattern = LONG_VIBRATION
-      // Działa, gdy użytkownik pozwoli aplikacji omijać „Nie przeszkadzać” (ekran kontroli – P1-15).
-      setBypassDnd(true)
-      lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
-    }
-    val high = NotificationChannel(CHANNEL_HIGH, "Wysokie", NotificationManager.IMPORTANCE_HIGH).apply {
-      description = "Ważne wiadomości i połączenia. Głośny dźwięk i wibracja."
-      setSound(defaultSound(), notification)
-      enableVibration(true)
-      vibrationPattern = SHORT_VIBRATION
-      setBypassDnd(true)
-      lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
-    }
-    val medium = NotificationChannel(CHANNEL_MEDIUM, "Średnie", NotificationManager.IMPORTANCE_DEFAULT).apply {
-      description = "Zwykłe wiadomości od ważnych osób. Domyślny dźwięk."
-      lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
-    }
-    val low = NotificationChannel(CHANNEL_LOW, "Niskie", NotificationManager.IMPORTANCE_LOW).apply {
-      description = "Mniej ważne zdarzenia, bez dźwięku."
-      lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
-    }
-    manager.createNotificationChannels(listOf(critical, high, medium, low))
+    manager.notificationChannels
+      .filter { it.id.startsWith("callback_") && it.id !in wantedIds }
+      .forEach { manager.deleteNotificationChannel(it.id) }
+
+    val channels = wanted.map { (level, rule) -> buildChannel(level, rule) }
+    manager.createNotificationChannels(channels)
   }
+
+  private fun buildChannel(level: String, rule: NotificationRules.Rule): NotificationChannel {
+    val importance = when {
+      rule.sound == "ALARM" || rule.sound == "LOUD" -> NotificationManager.IMPORTANCE_HIGH
+      rule.sound == "SILENT" && rule.vibration == "NONE" -> NotificationManager.IMPORTANCE_LOW
+      else -> NotificationManager.IMPORTANCE_DEFAULT
+    }
+    return NotificationChannel(NotificationRules.channelId(level, rule), LABELS.getValue(level), importance).apply {
+      description = DESCRIPTIONS.getValue(level)
+      when (rule.sound) {
+        "ALARM" -> setSound(
+          RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: defaultSound(),
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        )
+        "SILENT" -> setSound(null, null)
+        else -> setSound(
+          defaultSound(),
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        )
+      }
+      when (rule.vibration) {
+        "LONG" -> { enableVibration(true); vibrationPattern = LONG_VIBRATION }
+        "SHORT" -> { enableVibration(true); vibrationPattern = SHORT_VIBRATION }
+        "DEFAULT" -> enableVibration(true)
+        else -> enableVibration(false)
+      }
+      // Działa, gdy system pozwala (ekran kontroli – P1-15 – pokazuje stan kanału krytycznego).
+      setBypassDnd(rule.overrideDnd)
+      lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+    }
+  }
+
+  private val LABELS = mapOf("CRITICAL" to "Krytyczne", "HIGH" to "Wysokie", "MEDIUM" to "Średnie", "LOW" to "Niskie")
+  private val DESCRIPTIONS = mapOf(
+    "CRITICAL" to "Osoby krytyczne i najważniejsze słowa.",
+    "HIGH" to "Ważne wiadomości i połączenia.",
+    "MEDIUM" to "Zwykłe wiadomości od ważnych osób.",
+    "LOW" to "Mniej ważne zdarzenia."
+  )
 
   /** Powiadomienie o nowym zdarzeniu MEDIUM/LOW (CRITICAL i HIGH idą jako przypomnienie – [showReminder]). */
   fun showEvent(context: Context, eventId: String, type: String, sender: String?, level: String) {
     ensureChannels(context)
     val who = ContactBook.find(context, sender)?.name ?: sender ?: "Numer zastrzeżony"
     val what = if (type == "SMS") "Nowa wiadomość" else "Nieodebrane połączenie"
-    val builder = NotificationCompat.Builder(context, channelFor(level))
+    val builder = NotificationCompat.Builder(context, channelFor(context, level))
       .setSmallIcon(R.drawable.callback_notification_icon)
       .setContentTitle(who)
       .setContentText("$what · ${levelLabel(level)}")
@@ -108,7 +127,7 @@ object CallbackNotifications {
     }
     val text = "${parts.joinToString(", ")} · $since"
 
-    val builder = NotificationCompat.Builder(context, channelFor(reminder.level))
+    val builder = NotificationCompat.Builder(context, channelFor(context, reminder.level))
       .setSmallIcon(R.drawable.callback_notification_icon)
       .setContentTitle(if (reminder.level == "CRITICAL") "Pilne: $who" else who)
       .setContentText(text)
@@ -125,6 +144,19 @@ object CallbackNotifications {
       .addAction(0, "Nie", answer(context, reminder.id, "NO"))
     notify(context, reminder.id.hashCode(), builder)
   }
+
+  /** P1-11: próba – jak zabrzmi powiadomienie danego poziomu. */
+  fun showPreview(context: Context, level: String) {
+    val builder = NotificationCompat.Builder(context, channelFor(context, level))
+      .setSmallIcon(R.drawable.callback_notification_icon)
+      .setContentTitle("Tak brzmi poziom: ${LABELS[level] ?: level}")
+      .setContentText("Próbne powiadomienie CallBACK")
+      .setTimeoutAfter(15_000)
+      .setAutoCancel(true)
+    notify(context, PREVIEW_ID, builder)
+  }
+
+  private const val PREVIEW_ID = 7001
 
   fun cancelReminder(context: Context, reminderId: String) {
     NotificationManagerCompat.from(context).cancel(reminderId.hashCode())

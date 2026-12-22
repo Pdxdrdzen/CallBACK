@@ -139,6 +139,12 @@ export const api = {
   updateContact: (id, contact) => authorized(`/api/v1/contacts/${id}`, { method: 'PUT', body: contact }),
   deleteContact: (id) => authorized(`/api/v1/contacts/${id}`, { method: 'DELETE' }),
 
+  // P1-11: reguły powiadomień per poziom
+  notificationRules: () => authorized('/api/v1/notification-rules'),
+  updateNotificationRule: (level, rule) =>
+    authorized(`/api/v1/notification-rules/${level}`, { method: 'PUT', body: rule }),
+  resetNotificationRule: (level) => authorized(`/api/v1/notification-rules/${level}`, { method: 'DELETE' }),
+
   // P1-12: otwarte przypomnienia i odpowiedź (YES / NO / CALLED_BACK)
   reminders: () => authorized('/api/v1/reminders'),
   answerReminder: (id, answer) => authorized(`/api/v1/reminders/${id}/answer`, { method: 'POST', body: { answer } }),

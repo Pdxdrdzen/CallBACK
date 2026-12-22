@@ -13,6 +13,7 @@ import KeywordsScreen from './src/screens/KeywordsScreen';
 import PanelScreen from './src/screens/PanelScreen';
 import SensorsScreen from './src/screens/SensorsScreen';
 import RemindersSection from './src/screens/RemindersSection';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 
 const TABS = [
   { id: 'panel', label: 'Panel' },
@@ -41,6 +42,7 @@ function Main() {
   const [events, setEvents] = useState([]);
   const [upload, setUpload] = useState(null);
   const [reminders, setReminders] = useState([]);
+  const [rules, setRules] = useState([]);
   const scrollRef = useRef(null);
 
   // Koniec sesji: wylogowanie albo refresh token odrzucony przez serwer (P1-9).
@@ -49,6 +51,7 @@ function Main() {
     setKeywords([]);
     setProfile(null);
     setReminders([]);
+    setRules([]);
     setTab('panel');
     setPhase('auth');
   }, []);
@@ -68,7 +71,14 @@ function Main() {
   const reload = useCallback(async () => {
     setLoadError(null);
     try {
-      const [c, k, me, r] = await Promise.all([api.contacts(), api.keywords(), api.me(), api.reminders()]);
+      const [c, k, me, r, nr] = await Promise.all([
+        api.contacts(),
+        api.keywords(),
+        api.me(),
+        api.reminders(),
+        api.notificationRules(),
+      ]);
+      applyRules(nr);
       setContacts(c);
       setKeywords(k);
       setProfile(me);
@@ -156,6 +166,22 @@ function Main() {
   const savePhone = async (phoneNumber) => {
     setProfile(await guard(() => api.updateMe(phoneNumber)));
   };
+  // P1-11: reguły z serwera -> stan ekranu i kanały Androida.
+  const applyRules = (list) => {
+    setRules(list);
+    CallbackSensors.setNotificationRules(
+      list.map(({ level, sound, vibration, overrideDnd }) => ({ level, sound, vibration, overrideDnd }))
+    );
+  };
+  const saveRule = async (level, rule) => {
+    const saved = await guard(() => api.updateNotificationRule(level, rule));
+    applyRules(rules.map((r) => (r.level === level ? saved : r)));
+  };
+  const resetRule = async (level) => {
+    const saved = await guard(() => api.resetNotificationRule(level));
+    applyRules(rules.map((r) => (r.level === level ? saved : r)));
+  };
+
   const answerReminder = async (id, answer) => {
     await guard(() => api.answerReminder(id, answer));
     CallbackSensors.syncReminders();
@@ -235,6 +261,8 @@ function Main() {
     body = <ContactsScreen kicker="kontakty" contacts={contacts} onSave={saveContact} onDelete={deleteContact} />;
   } else if (tab === 'keywords') {
     body = <KeywordsScreen kicker="słowa" keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} />;
+  } else if (tab === 'notifications') {
+    body = <NotificationsScreen rules={rules} onSave={saveRule} onReset={resetRule} />;
   } else if (tab === 'sensors') {
     body = <SensorsScreen device={device} events={events} upload={upload} onRefresh={refreshDevice} onClear={clearEvents} />;
   } else {

@@ -82,6 +82,12 @@ declare class CallbackSensorsNativeModule extends NativeModule<CallbackSensorsEv
   openSettings(kind: string): boolean;
   /** Autostartu MIUI nie da się odczytać – użytkownik potwierdza sam. */
   setAutostartConfirmed(confirmed: boolean): void;
+
+  // P1-11
+  /** Reguły z serwera -> kanały powiadomień Androida. */
+  setNotificationRules(rules: { level: string; sound: string; vibration: string; overrideDnd: boolean }[]): void;
+  /** Próbne powiadomienie na kanale poziomu. */
+  previewNotification(level: string): void;
 }
 
 export default requireNativeModule<CallbackSensorsNativeModule>('CallbackSensors');
