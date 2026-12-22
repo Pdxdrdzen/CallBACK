@@ -1,39 +1,44 @@
 export const colors = {
-  bg: '#3A1A78',
-  surface: '#46248C',
-  surfaceHigh: '#53309E',
-  line: 'rgba(255,255,255,0.16)',
-  lineStrong: 'rgba(255,255,255,0.38)',
-  text: '#FFFFFF',
-  textSoft: 'rgba(255,255,255,0.80)',
-  muted: 'rgba(255,255,255,0.56)',
-  faint: 'rgba(255,255,255,0.32)',
+  bg: '#F7F5FA',
+  card: '#FFFFFF',
+  line: '#E4DFEC',
+  control: '#857D94',
+  text: '#1C1629',
+  textSoft: '#5A5368',
+  brand: '#4B2A9B',
+  brandSoft: '#ECE6F8',
+  onBrand: '#FFFFFF',
   gold: '#FFC23D',
-  goldSoft: '#FFE29E',
-  onGold: '#2A1259',
+  onGold: '#1C1629',
+  ok: '#1E6B3C',
+  danger: '#B3261E',
+  dangerSoft: '#FCE9E7',
 };
 
 const LEVEL_TONES = {
-  CRITICAL: { fill: colors.gold, border: colors.gold, text: colors.onGold, accent: colors.gold },
-  HIGHEST: { fill: colors.gold, border: colors.gold, text: colors.onGold, accent: colors.gold },
-  HIGH: { fill: 'transparent', border: colors.gold, text: colors.gold, accent: colors.goldSoft },
-  MEDIUM: { fill: 'transparent', border: colors.text, text: colors.text, accent: colors.text },
-  LOW: { fill: 'transparent', border: colors.lineStrong, text: colors.muted, accent: 'rgba(255,255,255,0.45)' },
-  NONE: { fill: 'transparent', border: colors.line, text: colors.faint, accent: 'rgba(255,255,255,0.18)' },
+  CRITICAL: { fill: colors.brand, border: colors.brand, text: colors.onBrand },
+  HIGHEST: { fill: colors.brand, border: colors.brand, text: colors.onBrand },
+  HIGH: { fill: colors.gold, border: colors.gold, text: colors.onGold },
+  MEDIUM: { fill: colors.brandSoft, border: colors.brandSoft, text: colors.text },
+  LOW: { fill: colors.card, border: colors.control, text: colors.text },
+  NONE: { fill: colors.card, border: colors.line, text: colors.textSoft },
 };
 
 export const levelTone = (id) => LEVEL_TONES[id] ?? LEVEL_TONES.NONE;
 
-export const font = 'Bricolage';
+const font = 'Atkinson';
 
 export const type = {
-  display: { fontFamily: font, fontWeight: '800', letterSpacing: -0.6 },
-  strong: { fontFamily: font, fontWeight: '700' },
-  medium: { fontFamily: font, fontWeight: '500' },
-  body: { fontFamily: font, fontWeight: '400' },
-  label: { fontFamily: font, fontWeight: '600', fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
+  title: { fontFamily: font, fontWeight: '700', fontSize: 28, lineHeight: 34, color: colors.text },
+  heading: { fontFamily: font, fontWeight: '700', fontSize: 20, lineHeight: 26, color: colors.text },
+  strong: { fontFamily: font, fontWeight: '700', fontSize: 17, lineHeight: 24, color: colors.text },
+  body: { fontFamily: font, fontWeight: '400', fontSize: 17, lineHeight: 24, color: colors.text },
+  soft: { fontFamily: font, fontWeight: '400', fontSize: 16, lineHeight: 22, color: colors.textSoft },
+  small: { fontFamily: font, fontWeight: '600', fontSize: 14, lineHeight: 18, color: colors.textSoft },
 };
 
-export const radius = { sm: 8, md: 14, lg: 20, pill: 999 };
+export const radius = { sm: 8, md: 12, lg: 16 };
+
+export const touch = 48;
 
 export const space = (n) => n * 4;

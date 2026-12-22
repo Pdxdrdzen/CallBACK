@@ -1,7 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, levelTone, space, type } from '../theme';
-import { Heading, Rule } from '../ui';
-import CheckSection from './CheckSection';
+import { colors, space, type } from '../theme';
+import { Button, Heading } from '../ui';
 
 const KIND_LABELS = {
   SMS: 'SMS',
@@ -19,29 +18,19 @@ const CALL_TYPES = {
   VOICEMAIL: 'poczta głosowa',
 };
 
-export default function SensorsScreen({ device, events, upload, onRefresh, onClear }) {
+export default function DevEventsScreen({ events, upload, onRefresh, onClear, onBack }) {
   // Wpisy ze starych źródeł (powiadomienia, RCB – usunięte w P0-2) mogą zostać w pliku zdarzeń.
   const visible = events.filter((e) => KIND_LABELS[e.kind]);
 
   return (
     <View>
-      <Heading kicker="telefon" title="Co widzi telefon">
-        Ustawienia, od których zależy CallBACK, i zdarzenia odebrane przez moduł natywny.
-      </Heading>
-
-      <CheckSection device={device} upload={upload} onRefresh={onRefresh} />
+      <Heading title="Zdarzenia" onBack={onBack} />
 
       <UploadStatus upload={upload} onRefresh={onRefresh} />
 
-      <Rule />
-
       <View style={styles.listHead}>
         <Text style={styles.listTitle}>Ostatnie zdarzenia · {visible.length}</Text>
-        {visible.length > 0 ? (
-          <Text style={styles.clear} onPress={onClear}>
-            wyczyść
-          </Text>
-        ) : null}
+        {visible.length > 0 ? <Button kind="quiet" label="Wyczyść" onPress={onClear} /> : null}
       </View>
 
       {visible.length === 0 ? (
@@ -63,9 +52,7 @@ function UploadStatus({ upload, onRefresh }) {
     <View style={styles.upload}>
       <View style={styles.listHead}>
         <Text style={styles.listTitle}>Wysyłka na serwer</Text>
-        <Text style={styles.clear} onPress={onRefresh}>
-          odśwież
-        </Text>
+        <Button kind="quiet" label="Odśwież" onPress={onRefresh} />
       </View>
       <Text style={styles.uploadLine}>
         {upload.pending === 0 ? 'Wszystko wysłane' : `W kolejce: ${upload.pending}`}
@@ -94,15 +81,12 @@ function senderFallback(event) {
 
 function EventRow({ event }) {
   const time = new Date(event.timestamp).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const isSms = event.kind === 'SMS';
-  const color = levelTone(isSms || event.kind === 'CALL' || event.kind === 'CALL_LOG' ? 'HIGH' : 'LOW').accent;
   const callType = event.extras?.callType;
   const state = callType
     ? `${CALL_TYPES[callType] ?? callType}, ${event.extras?.durationSec ?? 0} s`
     : event.extras?.state;
   return (
     <View style={styles.event}>
-      <View style={[styles.eventMark, { backgroundColor: color }]} />
       <View style={styles.eventBody}>
         <Text style={styles.eventMeta}>
           {time} · {KIND_LABELS[event.kind] ?? event.kind}
@@ -116,18 +100,16 @@ function EventRow({ event }) {
 }
 
 const styles = StyleSheet.create({
-  upload: { marginTop: space(6), marginBottom: space(6) },
-  uploadLine: { ...type.strong, fontSize: 17, color: colors.text },
-  uploadMeta: { ...type.medium, marginTop: 4, fontSize: 13, color: colors.muted },
-  uploadError: { ...type.medium, marginTop: 4, fontSize: 13, color: colors.gold },
-  listHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space(3) },
-  listTitle: { ...type.label, color: colors.text },
-  clear: { ...type.strong, fontSize: 14, color: colors.gold },
-  empty: { ...type.medium, color: colors.muted, fontSize: 16 },
-  event: { flexDirection: 'row', paddingVertical: space(3.5), borderBottomWidth: 1, borderColor: colors.line },
-  eventMark: { width: 3, borderRadius: 2, marginRight: space(3) },
+  upload: { marginBottom: space(6) },
+  uploadLine: { ...type.body },
+  uploadMeta: { ...type.small },
+  uploadError: { ...type.small, color: colors.danger },
+  listHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48 },
+  listTitle: { ...type.strong },
+  empty: { ...type.soft },
+  event: { paddingVertical: space(3), borderBottomWidth: 1, borderColor: colors.line },
   eventBody: { flex: 1 },
-  eventMeta: { ...type.medium, fontSize: 12, color: colors.muted },
-  eventSender: { ...type.strong, marginTop: 2, fontSize: 17, color: colors.text },
-  eventContent: { ...type.body, marginTop: 2, fontSize: 15, lineHeight: 21, color: colors.textSoft },
+  eventMeta: { ...type.small },
+  eventSender: { ...type.strong },
+  eventContent: { ...type.soft },
 });

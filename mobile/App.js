@@ -1,26 +1,32 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CallbackSensors from './modules/callback-sensors';
 import { api, hasSession, onSessionExpired } from './src/api';
 import { isSetupDone, markSetupDone, migrateLegacyTokens } from './src/session';
 import { colors, space, type } from './src/theme';
-import { Button, Logo, Notice, Steps } from './src/ui';
+import { Button, Icon, Logo, Notice, Steps } from './src/ui';
+import { useBack } from './src/useBack';
+import { DEV_TOOLS } from './src/config';
 import AuthScreen from './src/screens/AuthScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
 import KeywordsScreen from './src/screens/KeywordsScreen';
-import PanelScreen from './src/screens/PanelScreen';
-import SensorsScreen from './src/screens/SensorsScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import SettingsScreen, { HelpScreen, PhoneScreen } from './src/screens/SettingsScreen';
+import SetupScreen from './src/screens/SetupScreen';
+import DevEventsScreen from './src/screens/DevEventsScreen';
 import RemindersSection from './src/screens/RemindersSection';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 
 const TABS = [
-  { id: 'panel', label: 'Panel' },
-  { id: 'contacts', label: 'Kontakty' },
-  { id: 'keywords', label: 'Słowa' },
-  { id: 'sensors', label: 'Telefon' },
+  { id: 'home', label: 'Start', icon: 'home' },
+  { id: 'contacts', label: 'Kontakty', icon: 'users' },
+  { id: 'keywords', label: 'Słowa', icon: 'message-square' },
+  { id: 'settings', label: 'Ustawienia', icon: 'settings' },
 ];
+
+const SETTINGS_PAGES = ['notifications', 'setup', 'phone', 'help', 'events'];
 
 export default function App() {
   return (
@@ -33,11 +39,13 @@ export default function App() {
 function Main() {
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState('loading');
-  const [tab, setTab] = useState('panel');
+  const [tab, setTab] = useState('home');
   const [contacts, setContacts] = useState([]);
   const [keywords, setKeywords] = useState([]);
   const [profile, setProfile] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [device, setDevice] = useState(null);
   const [events, setEvents] = useState([]);
   const [upload, setUpload] = useState(null);
@@ -52,18 +60,16 @@ function Main() {
     setProfile(null);
     setReminders([]);
     setRules([]);
-    setTab('panel');
+    setLoaded(false);
+    setLoadError(null);
+    setTab('home');
     setPhase('auth');
   }, []);
 
   const logout = useCallback(async () => {
     await api.logout();
-    setContacts([]);
-    setKeywords([]);
-    setProfile(null);
-    setTab('panel');
-    setPhase('auth');
-  }, []);
+    resetToAuth();
+  }, [resetToAuth]);
 
   // Klient API sam odświeża access token; nieważny refresh token kończy sesję przez onSessionExpired.
   const guard = useCallback(async (action) => action(), []);
@@ -83,6 +89,7 @@ function Main() {
       setKeywords(k);
       setProfile(me);
       setReminders(r.filter((x) => x.status === 'OPEN'));
+      setLoaded(true);
       // P1-12: imiona w powiadomieniach i role do alarmu bez internetu (P1-13) – kopia na telefonie.
       CallbackSensors.setContacts(c.map(({ name, phoneNumber, priorityRole }) => ({ name, phoneNumber, priorityRole })));
     } catch (e) {
@@ -137,9 +144,17 @@ function Main() {
     };
   }, []);
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [tab, phase]);
+  const scrollTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
+  useEffect(scrollTop, [tab, phase]);
+
+  const backToSettings = useCallback(() => setTab('settings'), []);
+  useBack(phase === 'app' && SETTINGS_PAGES.includes(tab), backToSettings);
+
+  const pullRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([reload(), refreshDevice()]);
+    setRefreshing(false);
+  };
 
   const onAuthenticated = async (isNew) => {
     await reload();
@@ -195,9 +210,9 @@ function Main() {
   if (phase === 'loading') {
     return (
       <View style={[styles.root, styles.center, { paddingTop: insets.top }]}>
-        <StatusBar style="light" />
-        <Logo size={36} />
-        <ActivityIndicator color={colors.gold} style={{ marginTop: space(6) }} />
+        <StatusBar style="dark" />
+        <Logo size={40} />
+        <ActivityIndicator color={colors.brand} style={{ marginTop: space(6) }} />
       </View>
     );
   }
@@ -205,7 +220,7 @@ function Main() {
   if (phase === 'auth') {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <AuthScreen onAuthenticated={onAuthenticated} />
       </View>
     );
@@ -219,13 +234,14 @@ function Main() {
       <>
         <Steps current={1} total={2} />
         <ContactsScreen
-          kicker="konfiguracja"
           contacts={contacts}
           onSave={saveContact}
           onDelete={deleteContact}
+          onEditing={scrollTop}
           footer={
             <Button
-              label="Dalej: słowa alarmowe"
+              label="Dalej"
+              kind={contacts.length > 0 ? 'primary' : 'quiet'}
               onPress={() => setPhase('setup-keywords')}
               style={styles.next}
             />
@@ -238,10 +254,10 @@ function Main() {
       <>
         <Steps current={2} total={2} />
         <KeywordsScreen
-          kicker="konfiguracja"
           keywords={keywords}
           onAdd={addKeyword}
           onDelete={deleteKeyword}
+          onEditing={scrollTop}
           footer={
             <View style={styles.next}>
               <Button
@@ -251,65 +267,78 @@ function Main() {
                   setPhase('app');
                 }}
               />
-              <Button kind="quiet" label="Wróć do kontaktów" onPress={() => setPhase('setup-contacts')} />
+              <Button kind="quiet" label="Wróć" onPress={() => setPhase('setup-contacts')} />
             </View>
           }
         />
       </>
     );
   } else if (tab === 'contacts') {
-    body = <ContactsScreen kicker="kontakty" contacts={contacts} onSave={saveContact} onDelete={deleteContact} />;
+    body = <ContactsScreen contacts={contacts} onSave={saveContact} onDelete={deleteContact} onEditing={scrollTop} />;
   } else if (tab === 'keywords') {
-    body = <KeywordsScreen kicker="słowa" keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} />;
+    body = <KeywordsScreen keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} onEditing={scrollTop} />;
+  } else if (tab === 'settings') {
+    body = (
+      <SettingsScreen phone={profile?.phoneNumber} device={device} upload={upload} onOpen={setTab} onLogout={logout} />
+    );
   } else if (tab === 'notifications') {
-    body = <NotificationsScreen rules={rules} onSave={saveRule} onReset={resetRule} />;
-  } else if (tab === 'sensors') {
-    body = <SensorsScreen device={device} events={events} upload={upload} onRefresh={refreshDevice} onClear={clearEvents} />;
+    body = <NotificationsScreen rules={rules} onSave={saveRule} onReset={resetRule} onBack={backToSettings} />;
+  } else if (tab === 'setup') {
+    body = <SetupScreen device={device} upload={upload} onRefresh={refreshDevice} onBack={backToSettings} />;
+  } else if (tab === 'phone') {
+    body = <PhoneScreen phone={profile?.phoneNumber} onSave={savePhone} onBack={backToSettings} />;
+  } else if (tab === 'help') {
+    body = <HelpScreen onBack={backToSettings} />;
+  } else if (tab === 'events' && DEV_TOOLS) {
+    body = (
+      <DevEventsScreen events={events} upload={upload} onRefresh={refreshDevice} onClear={clearEvents} onBack={backToSettings} />
+    );
   } else {
     body = (
-      <PanelScreen
-        reminders={<RemindersSection reminders={reminders} onAnswer={answerReminder} />}
-        upload={upload}
+      <HomeScreen
+        reminders={reminders}
+        reminderCards={<RemindersSection reminders={reminders} onAnswer={answerReminder} />}
+        status={loadError ? 'error' : loaded ? 'ok' : 'loading'}
         phone={profile ? profile.phoneNumber : undefined}
         contacts={contacts}
         keywords={keywords}
         device={device}
+        upload={upload}
         onOpen={setTab}
-        onLogout={logout}
-        onSavePhone={savePhone}
       />
     );
   }
 
+  const activeTab = SETTINGS_PAGES.includes(tab) ? 'settings' : tab;
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
-      <View style={styles.topBar}>
-        <Logo size={20} />
-        {inSetup ? (
-          <Text style={styles.topHint}>pierwsze uruchomienie</Text>
-        ) : (
-          <Text style={styles.topHint} onPress={() => reload()}>
-            odśwież
-          </Text>
-        )}
-      </View>
+      <StatusBar style="dark" />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.content, inSetup && { paddingBottom: space(16) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullRefresh} colors={[colors.brand]} />}
       >
-        {loadError ? <Notice>{loadError}</Notice> : null}
+        <Notice action="Spróbuj ponownie" onAction={pullRefresh}>
+          {loadError}
+        </Notice>
         {body}
       </ScrollView>
       {inSetup ? null : (
         <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, space(3)) }]}>
           {TABS.map((t) => {
-            const active = t.id === tab;
+            const active = t.id === activeTab;
             return (
-              <Pressable key={t.id} onPress={() => setTab(t.id)} style={styles.tab}>
-                <View style={[styles.tabMark, active && styles.tabMarkActive]} />
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
+              <Pressable
+                key={t.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => setTab(t.id)}
+                style={styles.tab}
+              >
+                <Icon name={t.icon} size={24} color={active ? colors.brand : colors.textSoft} />
+                <Text maxFontSizeMultiplier={1.2} style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
               </Pressable>
             );
           })}
@@ -322,27 +351,15 @@ function Main() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space(6),
-    paddingVertical: space(3.5),
-    borderBottomWidth: 1,
-    borderColor: colors.line,
-  },
-  topHint: { ...type.medium, fontSize: 14, color: colors.muted },
-  content: { padding: space(6), paddingBottom: space(16) },
-  next: { marginTop: space(8), gap: space(2) },
+  content: { padding: space(5), paddingBottom: space(10) },
+  next: { marginTop: space(6), gap: space(2) },
   tabs: {
     flexDirection: 'row',
     borderTopWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.card,
   },
-  tab: { flex: 1, alignItems: 'center', paddingBottom: space(2) },
-  tabMark: { height: 3, width: 28, borderRadius: 2, marginBottom: space(3) },
-  tabMarkActive: { backgroundColor: colors.gold },
-  tabText: { ...type.medium, fontSize: 13, color: colors.muted },
-  tabTextActive: { ...type.strong, color: colors.text },
+  tab: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 2, paddingTop: space(2) },
+  tabText: { ...type.small },
+  tabTextActive: { fontWeight: '700', color: colors.brand },
 });

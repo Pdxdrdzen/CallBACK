@@ -13,6 +13,12 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.25. Emulator: brak miejsca i brak biblioteki `libreactnative.so` (2026-12-22, P1-16)
+
+- **Objaw 1:** gotowy emulator nie startował: „Not enough space to create userdata partition” (12 GB, a na C: było 7,5 GB). **Rozwiązanie:** tymczasowy emulator na innym dysku (`ANDROID_AVD_HOME`, `disk.dataPartition.size=6G`), usunięty po testach.
+- **Objaw 2:** aplikacja zamykała się od razu z `SoLoaderDSONotFoundError: libreactnative.so`. **Przyczyna:** APK dla telefonu (`arm64-v8a`) da się zainstalować na emulatorze x86_64, ale React Native szuka bibliotek w `lib/x86_64`. **Rozwiązanie:** budowanie z `-PreactNativeArchitectures=arm64-v8a,x86_64`.
+- **Objaw 3:** po `expo prebuild` (z ustawionym `CI=1`) build przestał działać, a Metro przestało odpowiadać. **Przyczyna:** prebuild utworzył folder `android/` od nowa. **Rozwiązanie:** po każdym prebuild ponownie `generateCodegenArtifactsFromSchema` i restart Metro.
+
 ### 1.24. Docker Desktop nie startuje – stary plik gniazda `dockerInference` (2026-12-19, P2-6)
 
 - **Objaw:** Docker Desktop 4.67 zamyka się zaraz po starcie z komunikatem „unexpected error”; `docker` nie łączy się z silnikiem, a dystrybucja WSL `docker-desktop` pozostaje zatrzymana.
@@ -190,6 +196,19 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.39. Jasny, czytelny wygląd aplikacji (2026-12-22, P1-16)
+
+- **Problem:** fioletowe tło ze złotymi akcentami było trudne w czytaniu. Pomiar starej wersji: podpowiedzi w polach miały kontrast 2,45:1, ramki 1,6–3,1:1, a 31 z 57 ustawień rozmiaru tekstu było poniżej 16. Złoty oznaczał jednocześnie przycisk, link, błąd, nagłówek i poziom krytyczny. Osiem akcji było samym tekstem, bez wymaganego miejsca do dotknięcia.
+- **Decyzja:** ciemny tekst na jasnym tle. Przegląd badań Nielsen Norman Group: przy normalnym wzroku jasne tło daje zwykle lepsze wyniki, a przewaga rośnie, gdy tekst jest mniejszy (https://www.nngroup.com/articles/dark-mode/). Część osób z zaćmą czyta lepiej na ciemnym tle, więc tryb ciemny może kiedyś wrócić jako opcja.
+- **Kontrast (policzony wzorem WCAG 2.2):** tekst na tle 16,2:1, tekst pomocniczy 6,8:1, biały na fioletowym 10:1, tekst na złotym 10,9:1, obrys pola 3,9:1. Wymagania: 4,5:1 dla tekstu (https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) i 3:1 dla elementów sterujących (https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+- **Poziomy:** krytyczny fioletowy, wysoki złoty, pozostałe jasne; zawsze z nazwą, bo kolor nie może być jedyną informacją (https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html). Czerwony wyłącznie dla błędów, ostrzeżeń i usuwania.
+- **Czcionka:** Atkinson Hyperlegible Next (Braille Institute, licencja OFL), zaprojektowana dla osób słabowidzących – litery i cyfry trudno pomylić, dlatego zero jest przekreślone (https://www.brailleinstitute.org/freefont/). Polskie znaki sprawdzone w pliku czcionki.
+- **Dotyk i ikony:** miejsca dotyku min. 48 dp (https://support.google.com/accessibility/android/answer/7101858?hl=en), ikony zakładek zawsze z podpisem (https://www.nngroup.com/articles/icon-usability/).
+- **Mniej treści:** ekran Start odpowiada na dwa pytania – kto czeka i czy aplikacja działa. Usunięty pasek liczników ról i samoczynnie zmieniające się podpowiedzi (użytkownicy przeoczają taką treść: https://www.nngroup.com/articles/auto-forwarding/); wyjaśnienia są jako zwykły tekst w „Jak to działa”.
+- **Rzeczy techniczne poza zasięgiem użytkownika:** dziennik zdarzeń, kolejka wysyłki i treść ostatniego błędu są na osobnym ekranie, który pojawia się tylko w wersji deweloperskiej uruchomionej z `EXPO_PUBLIC_DEV_TOOLS=1`. Użytkownik widzi zdania typu „Brak połączenia. Sprawdź internet i spróbuj ponownie.”
+- **Brak danych to nie „nic się nie dzieje”:** gdy nie udało się pobrać przypomnień, Start nie pokazuje „Nikt nie czeka” ani „CallBACK działa”, tylko komunikat o braku połączenia.
+- Źródła internetowe: dostęp 2026-12-22.
 
 ### 2.38. Diagramy UML jako tekst w PlantUML, skupione na projekcie (2026-12-20, P3-6)
 

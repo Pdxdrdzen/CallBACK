@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api';
-import { colors, space, type } from '../theme';
+import { space, type } from '../theme';
 import { Button, Field, Logo, Notice } from '../ui';
 
 export default function AuthScreen({ onAuthenticated }) {
@@ -28,8 +28,9 @@ export default function AuthScreen({ onAuthenticated }) {
       }
       await onAuthenticated(!isLogin);
     } catch (e) {
-      setError(e.message);
-      setFields(e.fields ?? {});
+      const invalid = e.fields ?? {};
+      setFields(invalid);
+      setError(Object.keys(invalid).length > 0 ? null : e.message);
     } finally {
       setBusy(false);
     }
@@ -39,10 +40,11 @@ export default function AuthScreen({ onAuthenticated }) {
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
-          <Logo size={46} tagline />
+          <Logo size={44} />
+          <Text style={styles.tagline}>Nie przegap ważnych osób.</Text>
         </View>
 
-        <Text style={styles.mode}>{isLogin ? 'Logowanie' : 'Nowe konto'}</Text>
+        <Text accessibilityRole="header" style={styles.mode}>{isLogin ? 'Logowanie' : 'Nowe konto'}</Text>
 
         <Notice>{error}</Notice>
 
@@ -63,7 +65,7 @@ export default function AuthScreen({ onAuthenticated }) {
             onChangeText={setPhone}
             autoComplete="tel"
             keyboardType="phone-pad"
-            placeholder="+48 600 000 000"
+            placeholder="600 000 000"
             error={fields.phoneNumber}
           />
         )}
@@ -73,12 +75,12 @@ export default function AuthScreen({ onAuthenticated }) {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete={isLogin ? 'current-password' : 'new-password'}
-          placeholder={isLogin ? '' : 'co najmniej 8 znaków'}
+          placeholder={isLogin ? '' : 'Co najmniej 8 znaków'}
           error={fields.password}
         />
 
         <Button
-          label={isLogin ? 'Zaloguj' : 'Załóż konto'}
+          label={isLogin ? 'Zaloguj się' : 'Załóż konto'}
           onPress={submit}
           busy={busy}
           disabled={!ready}
@@ -100,8 +102,9 @@ export default function AuthScreen({ onAuthenticated }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flexGrow: 1, justifyContent: 'center', padding: space(7) },
-  brand: { marginBottom: space(14) },
-  mode: { ...type.label, color: colors.gold, marginBottom: space(5) },
-  submit: { marginTop: space(4), marginBottom: space(2) },
+  container: { flexGrow: 1, justifyContent: 'center', padding: space(5) },
+  brand: { marginBottom: space(10) },
+  tagline: { ...type.soft, marginTop: space(2) },
+  mode: { ...type.title, marginBottom: space(5) },
+  submit: { marginTop: space(2), marginBottom: space(2) },
 });

@@ -1,47 +1,71 @@
+import Feather from '@expo/vector-icons/Feather';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, levelTone, radius, space, type } from './theme';
+import { colors, levelTone, radius, space, touch, type } from './theme';
 
-export function Logo({ size = 28, tagline = false }) {
+export function Icon({ name, size = 22, color = colors.brand }) {
+  return <Feather name={name} size={size} color={color} importantForAccessibility="no" />;
+}
+
+export function Logo({ size = 40 }) {
   return (
-    <View>
-      <View style={styles.logoRow}>
-        <Text style={[styles.logoCall, { fontSize: size }]}>call</Text>
-        <View style={[styles.logoTag, { paddingHorizontal: size * 0.24, borderRadius: size * 0.26 }]}>
-          <Text style={[styles.logoBack, { fontSize: size * 0.8 }]}>BACK</Text>
-        </View>
+    <View accessible accessibilityLabel="callBACK" style={styles.logo}>
+      <Text style={[styles.logoText, { fontSize: size, lineHeight: size * 1.25 }]}>call</Text>
+      <View style={[styles.logoTag, { paddingHorizontal: size * 0.2 }]}>
+        <Text style={[styles.logoText, { fontSize: size * 0.85, lineHeight: size * 1.15 }]}>BACK</Text>
       </View>
-      {tagline ? <Text style={styles.tagline}>oddzwoń, zanim będzie za późno</Text> : null}
     </View>
   );
 }
 
-export function Heading({ kicker, title, children }) {
+export function Heading({ title, children, onBack }) {
   return (
     <View style={styles.heading}>
-      {kicker ? <Text style={styles.kicker}>{kicker}</Text> : null}
-      <Text style={styles.title}>{title}</Text>
+      {onBack ? (
+        <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+          <Icon name="arrow-left" />
+          <Text style={styles.backText}>Wróć</Text>
+        </Pressable>
+      ) : null}
+      <Text accessibilityRole="header" style={type.title}>
+        {title}
+      </Text>
       {children ? <Text style={styles.lead}>{children}</Text> : null}
     </View>
   );
 }
 
-export function Button({ label, onPress, kind = 'primary', busy = false, disabled = false, style }) {
+const BUTTON_TEXT = {
+  primary: colors.onBrand,
+  secondary: colors.text,
+  quiet: colors.brand,
+  danger: colors.danger,
+};
+
+export function Button({ label, icon, onPress, kind = 'primary', busy = false, disabled = false, style }) {
   const inactive = disabled || busy;
+  const color = disabled && !busy ? colors.textSoft : BUTTON_TEXT[kind];
   return (
     <Pressable
-      onPress={inactive ? undefined : onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         styles[`button_${kind}`],
-        pressed && !inactive && styles.buttonPressed,
-        disabled && !busy ? styles.buttonDisabled : busy && styles.buttonInactive,
+        disabled && !busy && kind === 'primary' && styles.buttonDisabled,
+        pressed && styles.pressed,
         style,
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={kind === 'primary' ? colors.onGold : colors.text} />
+        <ActivityIndicator color={color} />
       ) : (
-        <Text style={[styles.buttonText, styles[`buttonText_${kind}`], disabled && styles.buttonTextDisabled]}>{label}</Text>
+        <>
+          {icon ? <Icon name={icon} size={20} color={color} /> : null}
+          <Text style={[styles.buttonText, { color }]}>{label}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -52,14 +76,47 @@ export function Field({ label, error, ...props }) {
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
-        placeholderTextColor={colors.faint}
-        selectionColor={colors.gold}
-        cursorColor={colors.gold}
+        accessibilityLabel={label}
+        placeholderTextColor={colors.textSoft}
+        selectionColor={colors.brand}
+        cursorColor={colors.brand}
         style={[styles.input, error && styles.inputError]}
         {...props}
       />
       {error ? <Text style={styles.fieldError}>{error}</Text> : null}
     </View>
+  );
+}
+
+export function Card({ children, style }) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+export function List({ children }) {
+  return <View style={styles.list}>{children}</View>;
+}
+
+export function Row({ title, note, icon, iconColor, right, first = false, onPress }) {
+  const content = (
+    <>
+      {icon ? <Icon name={icon} color={iconColor} /> : null}
+      <View style={styles.rowMain}>
+        <Text style={type.strong}>{title}</Text>
+        {note ? <Text style={type.soft}>{note}</Text> : null}
+      </View>
+      {right ?? (onPress ? <Icon name="chevron-right" color={colors.control} /> : null)}
+    </>
+  );
+  const base = [styles.row, !first && styles.rowLine];
+  if (!onPress) return <View style={base}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [...base, pressed && styles.pressed]}
+    >
+      {content}
+    </Pressable>
   );
 }
 
@@ -72,49 +129,50 @@ export function LevelBadge({ id, label }) {
   );
 }
 
-export function Choice({ options, value, onChange }) {
+export function Choice({ label, options, value, onChange }) {
   return (
-    <View style={styles.choice}>
-      {options.map((option) => {
-        const active = option.id === value;
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onChange(option.id)}
-            style={[styles.choiceItem, active && styles.choiceItemActive]}
-          >
-            <View style={styles.choiceHead}>
+    <View accessibilityRole="radiogroup" style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <List>
+        {options.map((option, i) => {
+          const active = option.id === value;
+          return (
+            <Pressable
+              key={option.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              onPress={() => onChange(option.id)}
+              style={[styles.choice, i > 0 && styles.rowLine]}
+            >
               <View style={[styles.radio, active && styles.radioActive]}>
                 {active ? <View style={styles.radioFill} /> : null}
               </View>
-              <Text style={[styles.choiceLabel, active && styles.choiceLabelActive]}>{option.label}</Text>
-            </View>
-            {active ? <Text style={styles.choiceHint}>{option.hint}</Text> : null}
-          </Pressable>
-        );
-      })}
+              <View style={styles.rowMain}>
+                <Text style={active ? type.strong : type.body}>{option.label}</Text>
+                {active ? <Text style={type.soft}>{option.hint}</Text> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </List>
     </View>
   );
 }
 
-export function Notice({ children }) {
+export function Notice({ children, action, onAction }) {
   if (!children) return null;
   return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeText}>{children}</Text>
+    <View accessibilityRole="alert" style={styles.notice}>
+      <Icon name="alert-circle" color={colors.danger} />
+      <View style={styles.rowMain}>
+        <Text style={type.body}>{children}</Text>
+        {onAction ? (
+          <Pressable accessibilityRole="button" onPress={onAction} style={styles.noticeAction}>
+            <Text style={styles.noticeActionText}>{action}</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
-  );
-}
-
-export function Rule() {
-  return <View style={styles.rule} />;
-}
-
-export function Arrow({ onPress }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={14} style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed]}>
-      {({ pressed }) => <Text style={[styles.arrowText, pressed && { color: colors.onGold }]}>→</Text>}
-    </Pressable>
   );
 }
 
@@ -125,121 +183,99 @@ export function Steps({ current, total }) {
         <View key={i} style={[styles.step, i < current && styles.stepDone]} />
       ))}
       <Text style={styles.stepText}>
-        krok {current} z {total}
+        Krok {current} z {total}
       </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  logoRow: { flexDirection: 'row', alignItems: 'center' },
-  logoCall: { ...type.display, color: colors.text, marginRight: 4 },
-  logoTag: { backgroundColor: colors.gold, paddingVertical: 1 },
-  logoBack: { ...type.display, color: colors.onGold, letterSpacing: 0.5 },
-  tagline: { ...type.medium, marginTop: space(3), color: colors.textSoft, fontSize: 16 },
+  logo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  logoText: { ...type.title },
+  logoTag: { backgroundColor: colors.gold, borderRadius: radius.md },
 
-  heading: { marginBottom: space(6) },
-  kicker: { ...type.label, color: colors.gold, marginBottom: space(2) },
-  title: { ...type.display, fontSize: 34, color: colors.text, lineHeight: 38 },
-  lead: { ...type.body, marginTop: space(3), color: colors.textSoft, fontSize: 16, lineHeight: 23 },
+  heading: { marginBottom: space(5) },
+  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: space(2), minHeight: touch, paddingRight: space(4) },
+  backText: { ...type.strong, color: colors.brand },
+  lead: { ...type.soft, marginTop: space(2) },
 
   button: {
-    minHeight: 54,
+    flexDirection: 'row',
+    gap: space(2),
+    minHeight: 52,
     paddingHorizontal: space(5),
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-  },
-  button_primary: { backgroundColor: colors.gold, borderColor: colors.gold },
-  button_ghost: { backgroundColor: 'transparent', borderColor: colors.lineStrong },
-  button_quiet: { backgroundColor: 'transparent', borderColor: 'transparent', minHeight: 44 },
-  button_danger: { backgroundColor: 'transparent', borderColor: colors.goldSoft },
-  buttonPressed: { opacity: 0.8 },
-  buttonInactive: { opacity: 0.7 },
-  buttonDisabled: { backgroundColor: colors.surface, borderColor: colors.surface },
-  buttonText: { ...type.strong, fontSize: 16 },
-  buttonText_primary: { color: colors.onGold },
-  buttonText_ghost: { color: colors.text },
-  buttonText_quiet: { ...type.medium, color: colors.muted },
-  buttonText_danger: { color: colors.gold },
-  buttonTextDisabled: { color: colors.faint },
-
-  field: { marginBottom: space(4) },
-  fieldLabel: { ...type.label, color: colors.muted, marginBottom: space(2) },
-  input: {
-    ...type.medium,
-    backgroundColor: colors.surface,
+    paddingVertical: space(2),
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: 'transparent',
-    paddingHorizontal: space(4),
-    paddingVertical: space(3.5),
-    fontSize: 17,
-    color: colors.text,
-  },
-  inputError: { borderColor: colors.gold },
-  fieldError: { ...type.medium, marginTop: space(1.5), color: colors.gold, fontSize: 13 },
-
-  badge: {
-    alignSelf: 'flex-start',
-    borderWidth: 1.5,
-    borderRadius: radius.pill,
-    paddingHorizontal: space(3),
-    paddingVertical: 3,
-  },
-  badgeText: { ...type.strong, fontSize: 12, letterSpacing: 0.4 },
-
-  choice: { gap: space(2) },
-  choiceItem: {
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    borderRadius: radius.md,
-    padding: space(4),
-  },
-  choiceItemActive: { borderColor: colors.gold, backgroundColor: colors.surface },
-  choiceHead: { flexDirection: 'row', alignItems: 'center' },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: colors.lineStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: space(3),
   },
-  radioActive: { borderColor: colors.gold },
-  radioFill: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.gold },
-  choiceLabel: { ...type.strong, fontSize: 17, color: colors.textSoft },
-  choiceLabelActive: { color: colors.text },
-  choiceHint: { ...type.body, marginTop: space(2), marginLeft: 32, color: colors.textSoft, fontSize: 14, lineHeight: 20 },
+  button_primary: { backgroundColor: colors.brand },
+  button_secondary: { backgroundColor: colors.card, borderColor: colors.control },
+  button_quiet: { minHeight: touch },
+  button_danger: { minHeight: touch },
+  buttonDisabled: { backgroundColor: colors.line },
+  buttonText: { ...type.strong, textAlign: 'center' },
+  pressed: { opacity: 0.7 },
+
+  field: { marginBottom: space(5) },
+  fieldLabel: { ...type.strong, marginBottom: space(2) },
+  input: {
+    ...type.body,
+    lineHeight: undefined,
+    minHeight: 52,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.control,
+    paddingHorizontal: space(4),
+  },
+  inputError: { borderColor: colors.danger },
+  fieldError: { ...type.soft, marginTop: space(1), color: colors.danger },
+
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space(4), marginBottom: space(4) },
+  list: { backgroundColor: colors.card, borderRadius: radius.lg, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(3),
+    minHeight: 64,
+    paddingHorizontal: space(4),
+    paddingVertical: space(3),
+  },
+  rowLine: { borderTopWidth: 1, borderColor: colors.line },
+  rowMain: { flex: 1 },
+
+  badge: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: space(2.5), paddingVertical: 3 },
+  badgeText: { ...type.small, fontWeight: '700' },
+
+  choice: { flexDirection: 'row', gap: space(3), minHeight: 56, paddingHorizontal: space(4), paddingVertical: space(4) },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioActive: { borderColor: colors.brand },
+  radioFill: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.brand },
 
   notice: {
+    flexDirection: 'row',
+    gap: space(3),
     padding: space(4),
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.gold,
-    marginBottom: space(4),
+    backgroundColor: colors.dangerSoft,
+    marginBottom: space(5),
   },
-  noticeText: { ...type.medium, color: colors.text, fontSize: 14, lineHeight: 20 },
+  noticeAction: { minHeight: touch, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -space(3) },
+  noticeActionText: { ...type.strong, color: colors.danger },
 
-  rule: { height: 1, backgroundColor: colors.line, marginVertical: space(6) },
-
-  arrow: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: colors.gold,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  arrowPressed: { backgroundColor: colors.gold },
-  arrowText: { ...type.strong, color: colors.gold, fontSize: 20, lineHeight: 24 },
-
-  steps: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), marginBottom: space(6) },
-  step: { width: 32, height: 4, borderRadius: 2, backgroundColor: colors.line },
-  stepDone: { backgroundColor: colors.gold },
-  stepText: { ...type.medium, marginLeft: space(2), fontSize: 13, color: colors.muted },
+  steps: { flexDirection: 'row', alignItems: 'center', gap: space(2), marginBottom: space(5) },
+  step: { width: 32, height: 6, borderRadius: 3, backgroundColor: colors.line },
+  stepDone: { backgroundColor: colors.brand },
+  stepText: { ...type.soft, marginLeft: space(1) },
 });

@@ -1,37 +1,39 @@
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ROLES, roleById } from '../catalog';
-import { colors, radius, space, type } from '../theme';
-import { Button, Choice, Field, Heading, LevelBadge, Notice, Rule } from '../ui';
+import { useCallback, useState } from 'react';
+import { Alert, View } from 'react-native';
+import { ROLES, formatPhone, roleById } from '../catalog';
+import { space } from '../theme';
+import { Button, Choice, Field, Heading, LevelBadge, List, Notice, Row } from '../ui';
+import { useBack } from '../useBack';
 
 const EMPTY = { name: '', phoneNumber: '', priorityRole: 'MEDIUM' };
 
-export default function ContactsScreen({ contacts, onSave, onDelete, kicker, footer }) {
+export default function ContactsScreen({ contacts, onSave, onDelete, onEditing, footer }) {
   const [editing, setEditing] = useState(null);
 
-  useEffect(() => {
-    if (!editing) return undefined;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setEditing(null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [editing]);
+  const open = useCallback(
+    (contact) => {
+      setEditing(contact);
+      onEditing?.();
+    },
+    [onEditing],
+  );
+  const close = useCallback(() => open(null), [open]);
+  useBack(editing !== null, close);
 
   if (editing) {
     return (
       <ContactForm
         initial={editing}
-        onCancel={() => setEditing(null)}
+        onCancel={close}
         onSubmit={async (values) => {
           await onSave(values, editing.id);
-          setEditing(null);
+          close();
         }}
         onDelete={
           editing.id
             ? async () => {
                 await onDelete(editing.id);
-                setEditing(null);
+                close();
               }
             : null
         }
@@ -44,34 +46,35 @@ export default function ContactsScreen({ contacts, onSave, onDelete, kicker, foo
       ROLES.findIndex((r) => r.id === a.priorityRole) - ROLES.findIndex((r) => r.id === b.priorityRole) ||
       a.name.localeCompare(b.name, 'pl'),
   );
+  const empty = ordered.length === 0;
 
   return (
     <View>
-      <Heading kicker={kicker} title="Kto jest ważny?">
-        Rola mówi, jak traktować zwykłą wiadomość od tej osoby. Babcia, która pisze tylko wtedy, gdy coś się
-        dzieje, to rola krytyczna.
+      <Heading title={footer ? 'Kto jest ważny?' : 'Kontakty'}>
+        {empty || footer ? 'Dodaj osoby, których wiadomości i połączeń nie chcesz przegapić.' : null}
       </Heading>
 
-      <Button kind="ghost" label="Dodaj kontakt" onPress={() => setEditing({ ...EMPTY })} />
+      <Button
+        kind={footer && !empty ? 'secondary' : 'primary'}
+        icon="plus"
+        label="Dodaj kontakt"
+        onPress={() => open({ ...EMPTY })}
+        style={{ marginBottom: space(5) }}
+      />
 
-      <Rule />
-
-      {ordered.length === 0 ? (
-        <Text style={styles.empty}>Lista jest pusta. Dodaj przynajmniej jedną osobę.</Text>
-      ) : (
-        ordered.map((contact) => (
-          <Pressable
-            key={contact.id}
-            onPress={() => setEditing(contact)}
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-          >
-            <View style={styles.rowMain}>
-              <Text style={styles.name}>{contact.name}</Text>
-              <Text style={styles.phone}>{contact.phoneNumber}</Text>
-            </View>
-            <LevelBadge id={contact.priorityRole} label={roleById[contact.priorityRole]?.label ?? '—'} />
-          </Pressable>
-        ))
+      {empty ? null : (
+        <List>
+          {ordered.map((contact, i) => (
+            <Row
+              key={contact.id}
+              first={i === 0}
+              title={contact.name}
+              note={formatPhone(contact.phoneNumber)}
+              right={<LevelBadge id={contact.priorityRole} label={roleById[contact.priorityRole]?.label ?? '—'} />}
+              onPress={() => open(contact)}
+            />
+          ))}
+        </List>
       )}
 
       {footer}
@@ -98,32 +101,37 @@ function ContactForm({ initial, onSubmit, onCancel, onDelete }) {
     try {
       await action();
     } catch (e) {
-      setError(e.message);
-      setFields(e.fields ?? {});
+      const invalid = e.fields ?? {};
+      setFields(invalid);
+      setError(Object.keys(invalid).length > 0 ? null : e.message);
       setBusy(false);
     }
   };
 
+  const confirmDelete = () =>
+    Alert.alert('Usunąć kontakt?', `${initial.name} nie będzie już na liście ważnych osób.`, [
+      { text: 'Anuluj', style: 'cancel' },
+      { text: 'Usuń', style: 'destructive', onPress: () => run(onDelete) },
+    ]);
+
   return (
     <View>
-      <Heading kicker={initial.id ? 'Edycja' : 'Nowy kontakt'} title={initial.id ? initial.name : 'Kto to jest?'} />
+      <Heading title={initial.id ? 'Edytuj kontakt' : 'Nowy kontakt'} onBack={onCancel} />
 
       <Notice>{error}</Notice>
 
-      <Field label="Imię lub nazwa" value={values.name} onChangeText={set('name')} placeholder="Babcia" error={fields.name} />
+      <Field label="Imię" value={values.name} onChangeText={set('name')} placeholder="Babcia" error={fields.name} />
       <Field
         label="Numer telefonu"
         value={values.phoneNumber}
         onChangeText={set('phoneNumber')}
         keyboardType="phone-pad"
-        placeholder="+48 600 000 000"
+        placeholder="600 000 000"
         error={fields.phoneNumber}
       />
+      <Choice label="Jak ważna jest ta osoba?" options={ROLES} value={values.priorityRole} onChange={set('priorityRole')} />
 
-      <Text style={styles.label}>Rola</Text>
-      <Choice options={ROLES} value={values.priorityRole} onChange={set('priorityRole')} />
-
-      <View style={styles.actions}>
+      <View style={{ gap: space(2) }}>
         <Button
           label="Zapisz"
           busy={busy}
@@ -138,27 +146,8 @@ function ContactForm({ initial, onSubmit, onCancel, onDelete }) {
             )
           }
         />
-        <Button kind="quiet" label="Anuluj" onPress={onCancel} />
-        {onDelete ? <Button kind="danger" label="Usuń kontakt" onPress={() => run(onDelete)} /> : null}
+        {onDelete ? <Button kind="danger" icon="trash-2" label="Usuń kontakt" disabled={busy} onPress={confirmDelete} /> : null}
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  empty: { ...type.medium, color: colors.muted, fontSize: 16 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space(4),
-    paddingHorizontal: space(3),
-    marginHorizontal: -space(3),
-    borderRadius: radius.md,
-  },
-  rowPressed: { backgroundColor: colors.surface },
-  rowMain: { flex: 1 },
-  name: { ...type.strong, fontSize: 18, color: colors.text },
-  phone: { ...type.body, marginTop: 2, fontSize: 14, color: colors.muted, letterSpacing: 0.3 },
-  label: { ...type.label, color: colors.muted, marginBottom: space(2) },
-  actions: { marginTop: space(6), gap: space(2) },
-});

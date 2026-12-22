@@ -40,12 +40,12 @@ async function accessToken(rejectedToken = null) {
   try {
     token = await CallbackSensors.getAccessToken(rejectedToken);
   } catch {
-    throw new ApiError('Brak połączenia z serwerem', 0);
+    throw new ApiError('Brak połączenia. Sprawdź internet i spróbuj ponownie.', 0);
   }
   if (!token) {
     await clearLocalState();
     onExpired();
-    throw new ApiError('Sesja wygasła, zaloguj się ponownie', 401);
+    throw new ApiError('Sesja wygasła. Zaloguj się ponownie.', 401);
   }
   return token;
 }
@@ -73,7 +73,7 @@ async function send(path, { method = 'GET', body, accessToken } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError('Brak połączenia z serwerem', 0);
+    throw new ApiError('Brak połączenia. Sprawdź internet i spróbuj ponownie.', 0);
   }
 
   if (response.status === 204) return null;
@@ -85,10 +85,10 @@ async function send(path, { method = 'GET', body, accessToken } = {}) {
     const message =
       data?.message ??
       (response.status === 429
-        ? 'Za dużo prób, spróbuj za chwilę'
+        ? 'Za dużo prób. Spróbuj ponownie za chwilę.'
         : response.status === 401 || response.status === 403
-          ? 'Sesja wygasła, zaloguj się ponownie'
-          : `Błąd serwera (${response.status})`);
+          ? 'Sesja wygasła. Zaloguj się ponownie.'
+          : 'Coś poszło nie tak. Spróbuj ponownie za chwilę.');
     throw new ApiError(message, response.status, data?.fields ?? {});
   }
   return data;

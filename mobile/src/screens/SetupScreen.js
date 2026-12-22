@@ -1,6 +1,7 @@
 import { PermissionsAndroid, Platform, StyleSheet, Text, View } from 'react-native';
 import CallbackSensors from '../../modules/callback-sensors';
-import { colors, radius, space, type } from '../theme';
+import { colors, space, type } from '../theme';
+import { Button, Card, Heading, Icon, List, Row } from '../ui';
 
 // P1-15: „Czy CallBACK będzie działać?” – lista ustawień telefonu, bez których zdarzenia albo alarmy
 // mogą przepaść. Aplikacja niczego nie przełącza sama: pokazuje stan i otwiera właściwy ekran.
@@ -33,7 +34,7 @@ export function setupChecks(device, upload, refresh) {
     },
     {
       id: 'calls',
-      title: 'Rejestr połączeń',
+      title: 'Historia połączeń',
       why: 'Stąd CallBACK wie, kto dzwonił i czy połączenie zostało odebrane.',
       ok: device.readPhoneState && device.readCallLog,
       action: 'Zezwól',
@@ -42,7 +43,7 @@ export function setupChecks(device, upload, refresh) {
     {
       id: 'screening',
       title: 'Wykrywanie połączeń w tle',
-      why: 'Dzięki tej roli Android budzi CallBACK przy każdym połączeniu, nawet gdy aplikacja jest zamknięta.',
+      why: 'Dzięki temu CallBACK zauważy połączenie, nawet gdy aplikacja jest zamknięta.',
       ok: device.callScreeningRoleAvailable === false ? null : device.callScreeningRoleHeld === true,
       action: 'Włącz',
       onFix: () => {
@@ -51,10 +52,10 @@ export function setupChecks(device, upload, refresh) {
     },
     {
       id: 'autostart',
-      title: 'Autostart (MIUI)',
-      why: 'Bez Autostartu MIUI nie uruchamia CallBACK, gdy aplikacja jest zamknięta – SMS przepada bezpowrotnie. Telefon nie zdradza tego ustawienia, więc potwierdź je sam.',
+      title: 'Autostart',
+      why: 'Bez tego CallBACK nie zobaczy SMS-a, gdy aplikacja jest zamknięta. Włącz Autostart dla CallBACK, wróć tutaj i potwierdź.',
       ok: device.isMiui ? device.autostartConfirmed : null,
-      action: 'Otwórz Autostart',
+      action: 'Otwórz ustawienia',
       onFix: () => CallbackSensors.openSettings('autostart'),
       confirm: device.isMiui && !device.autostartConfirmed
         ? () => {
@@ -65,8 +66,8 @@ export function setupChecks(device, upload, refresh) {
     },
     {
       id: 'battery',
-      title: 'Działanie w tle bez ograniczeń',
-      why: 'Oszczędzanie baterii potrafi wstrzymać wysyłkę zdarzeń i przypomnienia na wiele minut.',
+      title: 'Praca w tle',
+      why: 'Oszczędzanie baterii może opóźnić alarm o wiele minut.',
       ok: device.ignoringBatteryOptimizations,
       action: 'Zezwól',
       onFix: () => CallbackSensors.openSettings('battery'),
@@ -82,16 +83,16 @@ export function setupChecks(device, upload, refresh) {
     },
     {
       id: 'dnd',
-      title: 'Krytyczne mimo „Nie przeszkadzać”',
-      why: 'W ustawieniach kanału „Krytyczne” włącz omijanie trybu Nie przeszkadzać – inaczej nocą telefon nie zadzwoni.',
+      title: 'Alarm mimo „Nie przeszkadzać”',
+      why: 'Włącz pomijanie trybu „Nie przeszkadzać”. Inaczej w nocy telefon nie zadzwoni.',
       ok: device.criticalBypassDnd,
-      action: 'Otwórz kanał',
+      action: 'Otwórz ustawienia',
       onFix: () => CallbackSensors.openSettings('criticalChannel'),
     },
     {
       id: 'server',
       title: 'Połączenie z serwerem',
-      why: lastError ? `Ostatnia próba: ${upload.lastError}` : 'Zdarzenia docierają na serwer.',
+      why: 'Ostatnia próba się nie udała. Sprawdź internet. CallBACK będzie próbował dalej.',
       ok: upload ? !lastError : null,
       action: 'Spróbuj teraz',
       onFix: () => {
@@ -102,69 +103,47 @@ export function setupChecks(device, upload, refresh) {
   ].filter((c) => c.ok !== null && c.ok !== undefined);
 }
 
-export const failingCount = (checks) => checks.filter((c) => !c.ok).length;
-
-export default function CheckSection({ device, upload, onRefresh }) {
+export default function SetupScreen({ device, upload, onRefresh, onBack }) {
   const checks = setupChecks(device, upload, onRefresh);
-  if (checks.length === 0) return null;
-  const failing = failingCount(checks);
+  const failing = checks.filter((c) => !c.ok);
+  const passing = checks.filter((c) => c.ok);
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.kicker}>Czy CallBACK będzie działać?</Text>
-      <Text style={styles.summary}>
-        {failing === 0 ? 'Tak. Wszystko ustawione.' : `Jeszcze nie. Do poprawienia: ${failing}.`}
-      </Text>
-      {checks.map((check) => (
-        <CheckRow key={check.id} check={check} />
-      ))}
-    </View>
-  );
-}
-
-function CheckRow({ check }) {
-  return (
-    <View style={[styles.row, !check.ok && styles.rowBad]}>
-      <View style={styles.rowHead}>
-        <Text style={[styles.mark, !check.ok && styles.markBad]}>{check.ok ? '✓' : '!'}</Text>
-        <Text style={styles.title}>{check.title}</Text>
-      </View>
-      {!check.ok ? (
-        <>
-          <Text style={styles.why}>{check.why}</Text>
-          <View style={styles.links}>
-            <Text style={styles.link} onPress={check.onFix}>
-              {check.action}
-            </Text>
-            {check.confirm ? (
-              <Text style={styles.link} onPress={check.confirm}>
-                Mam włączone
-              </Text>
-            ) : null}
+    <View>
+      <Heading title="Działanie na telefonie" onBack={onBack}>
+        {checks.length === 0
+          ? 'Nie udało się sprawdzić ustawień telefonu.'
+          : failing.length === 0
+            ? 'Wszystko ustawione. CallBACK może działać w tle.'
+            : 'Popraw te ustawienia, żeby nie przegapić alarmu.'}
+      </Heading>
+      {failing.map((check, i) => (
+        <Card key={check.id}>
+          <View style={styles.head}>
+            <Icon name="alert-triangle" color={colors.danger} />
+            <Text style={styles.title}>{check.title}</Text>
           </View>
-        </>
+          <Text style={styles.why}>{check.why}</Text>
+          <View style={styles.actions}>
+            <Button kind={i > 0 || check.confirm ? 'secondary' : 'primary'} label={check.action} onPress={check.onFix} />
+            {check.confirm ? <Button kind={i > 0 ? 'secondary' : 'primary'} label="Mam włączone" onPress={check.confirm} /> : null}
+          </View>
+        </Card>
+      ))}
+      {passing.length > 0 ? (
+        <List>
+          {passing.map((check, i) => (
+            <Row key={check.id} first={i === 0} icon="check" iconColor={colors.ok} title={check.title} />
+          ))}
+        </List>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: space(8) },
-  kicker: { ...type.label, color: colors.gold, marginBottom: space(2) },
-  summary: { ...type.display, fontSize: 26, color: colors.text, marginBottom: space(4) },
-  row: { paddingVertical: space(3), borderBottomWidth: 1, borderColor: colors.line },
-  rowBad: {
-    borderWidth: 1.5,
-    borderColor: colors.gold,
-    borderRadius: radius.md,
-    paddingHorizontal: space(4),
-    marginVertical: space(1.5),
-  },
-  rowHead: { flexDirection: 'row', alignItems: 'center' },
-  mark: { ...type.strong, width: 26, fontSize: 18, color: colors.muted },
-  markBad: { color: colors.gold },
-  title: { ...type.strong, flex: 1, fontSize: 17, color: colors.text },
-  why: { ...type.body, fontSize: 14, lineHeight: 20, color: colors.textSoft, marginTop: space(1.5), marginLeft: 26 },
-  links: { flexDirection: 'row', gap: space(5), marginTop: space(2.5), marginLeft: 26 },
-  link: { ...type.strong, fontSize: 15, color: colors.gold },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
+  title: { ...type.heading, flex: 1 },
+  why: { ...type.soft, marginTop: space(2) },
+  actions: { gap: space(2), marginTop: space(4) },
 });

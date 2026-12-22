@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import CallbackSensors from '../../modules/callback-sensors';
-import { colors, radius, space, type } from '../theme';
-import { Heading, LevelBadge } from '../ui';
+import { colors, radius, space, touch, type } from '../theme';
+import { Button, Card, Heading, LevelBadge, Notice } from '../ui';
 
 // P1-11: jak brzmi każdy poziom. Reguły są na serwerze (P1-6), telefon buduje z nich kanały Androida.
 
 const LEVELS = [
-  { id: 'CRITICAL', label: 'Krytyczny', hint: 'Alarm o osobie krytycznej albo najważniejszym słowie.' },
+  { id: 'CRITICAL', label: 'Krytyczny', hint: 'Alarm, którego nie wolno przegapić.' },
   { id: 'HIGH', label: 'Wysoki', hint: 'Ważna wiadomość lub połączenie.' },
   { id: 'MEDIUM', label: 'Średni', hint: 'Zwykła wiadomość od ważnej osoby.' },
   { id: 'LOW', label: 'Niski', hint: 'Mniej ważne zdarzenia.' },
@@ -27,12 +27,11 @@ const VIBRATIONS = [
   { id: 'NONE', label: 'Bez' },
 ];
 
-export default function NotificationsScreen({ rules, onSave, onReset }) {
+export default function NotificationsScreen({ rules, onSave, onReset, onBack }) {
   return (
     <View>
-      <Heading kicker="powiadomienia" title="Jak ma brzmieć">
-        Dźwięk i wibracja dla każdego poziomu. „Nie przeszkadzać” można omijać tylko przy poziomach krytycznym i
-        wysokim.
+      <Heading title="Dźwięk i wibracja" onBack={onBack}>
+        {rules.length === 0 ? 'Nie udało się wczytać ustawień.' : null}
       </Heading>
       {LEVELS.map((level) => {
         const rule = rules.find((r) => r.level === level.id);
@@ -46,31 +45,39 @@ export default function NotificationsScreen({ rules, onSave, onReset }) {
 
 function LevelCard({ level, rule, onSave, onReset }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
   const canDnd = level.id === 'CRITICAL' || level.id === 'HIGH';
 
-  const save = async (change) => {
+  const run = async (action) => {
     setBusy(true);
+    setError(null);
     try {
-      await onSave(level.id, {
-        sound: rule.sound,
-        vibration: rule.vibration,
-        overrideDnd: rule.overrideDnd,
-        ...change,
-      });
+      await action();
+    } catch (e) {
+      setError(e.message);
     } finally {
       setBusy(false);
     }
   };
+  const save = (change) =>
+    run(() =>
+      onSave(level.id, { sound: rule.sound, vibration: rule.vibration, overrideDnd: rule.overrideDnd, ...change }),
+    );
 
   return (
-    <View style={[styles.card, busy && styles.busy]}>
+    <Card style={busy && styles.busy}>
       <View style={styles.head}>
         <LevelBadge id={level.id} label={level.label} />
-        <Text style={styles.test} onPress={() => CallbackSensors.previewNotification(level.id)}>
-          posłuchaj
-        </Text>
+        <Button
+          kind="quiet"
+          icon="play"
+          label="Posłuchaj"
+          onPress={() => CallbackSensors.previewNotification(level.id)}
+          style={styles.test}
+        />
       </View>
-      <Text style={styles.hint}>{level.hint}</Text>
+      <Text style={type.soft}>{level.hint}</Text>
+      <Notice>{error}</Notice>
 
       <Text style={styles.label}>Dźwięk</Text>
       <Segments options={SOUNDS} value={rule.sound} onChange={(sound) => save({ sound })} />
@@ -82,35 +89,34 @@ function LevelCard({ level, rule, onSave, onReset }) {
         <View style={styles.dnd}>
           <Text style={styles.dndText}>Mimo „Nie przeszkadzać”</Text>
           <Switch
+            accessibilityLabel="Mimo „Nie przeszkadzać”"
             value={rule.overrideDnd}
             onValueChange={(overrideDnd) => save({ overrideDnd })}
-            trackColor={{ false: colors.line, true: colors.gold }}
-            thumbColor={colors.text}
+            trackColor={{ false: colors.control, true: colors.brand }}
+            thumbColor={colors.card}
           />
         </View>
       ) : null}
 
-      {rule.custom ? (
-        <Text style={styles.reset} onPress={() => onReset(level.id)}>
-          Przywróć domyślne
-        </Text>
-      ) : null}
-    </View>
+      {rule.custom ? <Button kind="quiet" label="Przywróć domyślne" onPress={() => run(() => onReset(level.id))} /> : null}
+    </Card>
   );
 }
 
 function Segments({ options, value, onChange }) {
   return (
-    <View style={styles.segments}>
+    <View accessibilityRole="radiogroup" style={styles.segments}>
       {options.map((o) => {
         const active = o.id === value;
         return (
           <Pressable
             key={o.id}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
             onPress={() => !active && onChange(o.id)}
             style={[styles.segment, active && styles.segmentActive]}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -119,31 +125,23 @@ function Segments({ options, value, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.lg,
-    padding: space(5),
-    marginBottom: space(4),
-  },
   busy: { opacity: 0.6 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  test: { ...type.strong, fontSize: 15, color: colors.gold },
-  hint: { ...type.medium, fontSize: 14, color: colors.muted, marginTop: space(2) },
-  label: { ...type.label, color: colors.textSoft, marginTop: space(4), marginBottom: space(2) },
+  test: { marginRight: -space(4) },
+  label: { ...type.strong, marginTop: space(4), marginBottom: space(2) },
   segments: { flexDirection: 'row', gap: space(1.5) },
   segment: {
     flex: 1,
-    paddingVertical: space(2.5),
+    minHeight: touch,
     borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
+    borderWidth: 1.5,
+    borderColor: colors.control,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  segmentActive: { backgroundColor: colors.gold, borderColor: colors.gold },
-  segmentText: { ...type.strong, fontSize: 13, color: colors.text },
-  segmentTextActive: { color: colors.onGold },
-  dnd: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space(4) },
-  dndText: { ...type.strong, fontSize: 16, color: colors.text },
-  reset: { ...type.strong, fontSize: 14, color: colors.muted, marginTop: space(4) },
+  segmentActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  segmentText: { ...type.small, fontSize: 15, color: colors.text },
+  segmentTextActive: { color: colors.onBrand },
+  dnd: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: touch, marginTop: space(3) },
+  dndText: { ...type.strong, flex: 1 },
 });

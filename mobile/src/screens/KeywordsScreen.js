@@ -1,32 +1,37 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LEVELS, SUGGESTED_KEYWORDS, levelById } from '../catalog';
-import { colors, radius, space, type } from '../theme';
-import { Button, Choice, Field, Heading, LevelBadge, Notice, Rule } from '../ui';
+import { colors, radius, space, touch, type } from '../theme';
+import { Button, Choice, Field, Heading, Icon, LevelBadge, List, Notice, Row } from '../ui';
+import { useBack } from '../useBack';
 
-export default function KeywordsScreen({ keywords, onAdd, onDelete, kicker, footer }) {
-  const [word, setWord] = useState('');
-  const [level, setLevel] = useState('HIGHEST');
-  const [busy, setBusy] = useState(false);
+export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, footer }) {
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState(null);
-  const [pendingDelete, setPendingDelete] = useState(null);
 
-  const existing = new Set(keywords.map((k) => k.keyword));
-  const suggestions = SUGGESTED_KEYWORDS.filter((s) => !existing.has(s));
+  const toggle = useCallback(
+    (value) => {
+      setAdding(value);
+      setError(null);
+      onEditing?.();
+    },
+    [onEditing],
+  );
+  const close = useCallback(() => toggle(false), [toggle]);
+  useBack(adding, close);
 
-  const add = async (value = word) => {
-    if (!value.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onAdd(value.trim(), level);
-      setWord('');
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  if (adding) {
+    return (
+      <KeywordForm
+        existing={keywords.map((k) => k.keyword)}
+        onCancel={close}
+        onSubmit={async (word, level) => {
+          await onAdd(word, level);
+          close();
+        }}
+      />
+    );
+  }
 
   const remove = async (id) => {
     setError(null);
@@ -34,61 +39,57 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, kicker, foot
       await onDelete(id);
     } catch (e) {
       setError(e.message);
-    } finally {
-      setPendingDelete(null);
     }
   };
+
+  const confirmDelete = (k) =>
+    Alert.alert('Usunąć słowo?', `„${k.keyword}” nie będzie już podnosić ważności wiadomości.`, [
+      { text: 'Anuluj', style: 'cancel' },
+      { text: 'Usuń', style: 'destructive', onPress: () => remove(k.id) },
+    ]);
 
   const ordered = [...keywords].sort(
     (a, b) => LEVELS.findIndex((l) => l.id === a.level) - LEVELS.findIndex((l) => l.id === b.level),
   );
+  const empty = ordered.length === 0;
 
   return (
     <View>
-      <Heading kicker={kicker} title="Słowa alarmowe">
-        Słowo w SMS-ie podnosi priorytet wiadomości, nawet od osoby z niską rolą. Działa dla wszystkich
-        kontaktów. Wielkość liter i polskie znaki nie mają znaczenia.
-      </Heading>
+      <Heading title="Słowa alarmowe">SMS z takim słowem staje się ważniejszy.</Heading>
 
       <Notice>{error}</Notice>
 
-      <Field label="Słowo" value={word} onChangeText={setWord} autoCapitalize="none" placeholder="np. pomocy" />
-      <Choice options={LEVELS} value={level} onChange={setLevel} />
-      <Button label="Dodaj słowo" onPress={() => add()} busy={busy} disabled={!word.trim()} style={styles.add} />
+      <Button
+        kind={footer ? 'secondary' : 'primary'}
+        icon="plus"
+        label="Dodaj słowo"
+        onPress={() => toggle(true)}
+        style={styles.add}
+      />
 
-      {suggestions.length > 0 ? (
-        <View style={styles.suggestions}>
-          <Text style={styles.suggestLabel}>Podpowiedzi</Text>
-          <View style={styles.suggestRow}>
-            {suggestions.map((s) => (
-              <Pressable key={s} onPress={() => add(s)} style={styles.suggest}>
-                <Text style={styles.suggestText}>+ {s}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      <Rule />
-
-      {ordered.length === 0 ? (
-        <Text style={styles.empty}>Brak słów. Bez nich liczy się tylko rola nadawcy.</Text>
-      ) : (
-        ordered.map((k) => (
-          <View key={k.id} style={styles.row}>
-            <Text style={styles.word}>{k.keyword}</Text>
-            <LevelBadge id={k.level} label={levelById[k.level]?.label ?? k.level} />
-            {pendingDelete === k.id ? (
-              <Pressable onPress={() => remove(k.id)} style={styles.delete}>
-                <Text style={[styles.deleteText, styles.deleteConfirm]}>na pewno?</Text>
-              </Pressable>
-            ) : (
-              <Pressable onPress={() => setPendingDelete(k.id)} style={styles.delete}>
-                <Text style={styles.deleteText}>usuń</Text>
-              </Pressable>
-            )}
-          </View>
-        ))
+      {empty ? null : (
+        <List>
+          {ordered.map((k, i) => (
+            <Row
+              key={k.id}
+              first={i === 0}
+              title={k.keyword}
+              right={
+                <View style={styles.right}>
+                  <LevelBadge id={k.level} label={levelById[k.level]?.label ?? k.level} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Usuń słowo ${k.keyword}`}
+                    onPress={() => confirmDelete(k)}
+                    style={styles.remove}
+                  >
+                    <Icon name="trash-2" size={20} color={colors.textSoft} />
+                  </Pressable>
+                </View>
+              }
+            />
+          ))}
+        </List>
       )}
 
       {footer}
@@ -96,30 +97,58 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, kicker, foot
   );
 }
 
+function KeywordForm({ existing, onSubmit, onCancel }) {
+  const [word, setWord] = useState('');
+  const [level, setLevel] = useState('HIGHEST');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const suggestions = SUGGESTED_KEYWORDS.filter((s) => !existing.includes(s));
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSubmit(word.trim(), level);
+    } catch (e) {
+      setError(e.fields?.keyword ?? e.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View>
+      <Heading title="Nowe słowo" onBack={onCancel} />
+      <Notice>{error}</Notice>
+
+      <Field label="Słowo" value={word} onChangeText={setWord} autoCapitalize="none" placeholder="np. pomocy" />
+      {suggestions.length > 0 ? (
+        <View style={styles.suggestions}>
+          {suggestions.map((s) => (
+            <Pressable key={s} accessibilityRole="button" onPress={() => setWord(s)} style={styles.suggestion}>
+              <Text style={styles.suggestionText}>{s}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      <Choice label="Jak bardzo podnosi ważność?" options={LEVELS} value={level} onChange={setLevel} />
+      <Button label="Zapisz" busy={busy} disabled={!word.trim()} onPress={submit} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  add: { marginTop: space(4) },
-  suggestions: { marginTop: space(6) },
-  suggestLabel: { ...type.label, color: colors.muted, marginBottom: space(3) },
-  suggestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
-  suggest: {
-    borderWidth: 1.5,
-    borderColor: colors.lineStrong,
-    borderRadius: radius.pill,
+  add: { marginBottom: space(5) },
+  right: { flexDirection: 'row', alignItems: 'center', gap: space(1), marginRight: -space(3) },
+  remove: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: -space(2), marginBottom: space(5) },
+  suggestion: {
+    minHeight: touch,
+    justifyContent: 'center',
     paddingHorizontal: space(4),
-    paddingVertical: space(2),
+    borderRadius: radius.md,
+    backgroundColor: colors.brandSoft,
   },
-  suggestText: { ...type.medium, color: colors.text, fontSize: 15 },
-  empty: { ...type.medium, color: colors.muted, fontSize: 16 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(3),
-    paddingVertical: space(4),
-    borderBottomWidth: 1,
-    borderColor: colors.line,
-  },
-  word: { ...type.strong, flex: 1, fontSize: 19, color: colors.text },
-  delete: { paddingVertical: space(1), paddingLeft: space(2) },
-  deleteText: { ...type.medium, fontSize: 14, color: colors.muted },
-  deleteConfirm: { color: colors.gold },
+  suggestionText: { ...type.strong, fontSize: 16, color: colors.brand },
 });
