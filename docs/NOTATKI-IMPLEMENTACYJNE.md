@@ -185,6 +185,16 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.35. Lokalny alarm bez internetu (2026-12-13, P1-13)
+
+- **Co robi:** SMS albo nieodebrane połączenie od kontaktu z rolą krytyczną (kopia kontaktów na telefonie z P1-12) → po 10 s telefon sprawdza, czy zdarzenie wciąż czeka w buforze wysyłki. Jeśli tak (brak sieci, serwer nie odpowiada), sam pokazuje alarm na kanale krytycznym i powtarza go co 5 min. Jedno powiadomienie na osobę, z licznikiem połączeń i wiadomości.
+- **Przekazanie serwerowi:** zdarzenie wysyłane jest z tym samym `eventId` co zawsze (P1-10). Po odpowiedzi serwera lokalny alarm o tym zdarzeniu znika, a telefon pobiera przypomnienia z serwera (P1-12) – stamtąd dalej idą przypomnienia. Brak duplikatów.
+- **„Czy serwer potwierdził”** = czy zdarzenia nie ma już w buforze (`EventOutbox.contains`). Nie trzeba osobnego stanu – bufor i tak usuwa zdarzenie dopiero po odpowiedzi serwera.
+- **AlarmManager zamiast WorkManagera:** WorkManager w trybie uśpienia potrafi przesunąć zadanie o kilkanaście minut (§2.32), a alarm o babci bez internetu nie może czekać. `setExactAndAllowWhileIdle` budzi telefon o czasie także w trybie uśpienia; na Androidzie 12+ bez zgody na dokładne alarmy – wersja przybliżona.
+- **Rytm 5 min** = domyślny `critical-interval` serwera; telefon nie zna ustawień serwera bez sieci.
+- **„Zareagowałem”** na lokalnym alarmie kończy lokalne przypomnienia o tej osobie; zdarzenie i tak trafi na serwer, który po powrocie sieci może otworzyć przypomnienie – świadome uproszczenie (odpowiedź użytkownika nie jest przekazywana na serwer).
+- **Uproszczenia (READAI §8.6):** tylko rola krytyczna, bez słów kluczowych („POMOCY” od nieznanego numeru bez internetu nie podniesie alarmu); terminy z AlarmManager nie przetrwają restartu telefonu – po restarcie alarm wróci dopiero przy następnym zdarzeniu albo po wysłaniu zaległych zdarzeń.
+
 ### 2.34. Reguły powiadomień a kanały Androida (2026-12-13, P1-11)
 
 - **Źródło prawdy – serwer** (P1-6): reguły są przypisane do konta, więc przetrwają reinstalację i zmianę telefonu. Telefon trzyma kopię, żeby zbudować kanały także bez sieci (P1-13).

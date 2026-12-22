@@ -1,6 +1,6 @@
 # Frontend – aplikacja mobilna (wersja wstępna)
 
-Stan na 2026-12-07. Wersja „żeby coś było”: działa z backendem, pozwala ustawić kontakty i słowa alarmowe, pokazuje panel i podgląd czujników telefonu. Od 2026-12-12 wysyła SMS-y i połączenia na serwer (P1-10, opis w `docs/NOTATKI-IMPLEMENTACYJNE.md` §2.31), a od 2026-12-13 pokazuje otwarte przypomnienia na Panelu i jako powiadomienia z przyciskami (P1-12, §2.32) oraz ekran „Czy CallBACK będzie działać?” na zakładce „Telefon” (P1-15, §2.33) i ustawienia dźwięku/wibracji per poziom (P1-11, §2.34).
+Stan na 2026-12-07. Wersja „żeby coś było”: działa z backendem, pozwala ustawić kontakty i słowa alarmowe, pokazuje panel i podgląd czujników telefonu. Od 2026-12-12 wysyła SMS-y i połączenia na serwer (P1-10, opis w `docs/NOTATKI-IMPLEMENTACYJNE.md` §2.31), a od 2026-12-13 pokazuje otwarte przypomnienia na Panelu i jako powiadomienia z przyciskami (P1-12, §2.32) oraz ekran „Czy CallBACK będzie działać?” na zakładce „Telefon” (P1-15, §2.33) i ustawienia dźwięku/wibracji per poziom (P1-11, §2.34). Bez internetu telefon sam alarmuje o kontaktach krytycznych (P1-13, §2.35).
 
 ## Przepływ
 

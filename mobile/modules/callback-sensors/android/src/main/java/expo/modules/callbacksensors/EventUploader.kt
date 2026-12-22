@@ -52,6 +52,8 @@ object EventUploader {
         .put("occurredAt", iso(occurredAtMillis))
     )
     schedule(context)
+    // P1-13: kontakt krytyczny – jeśli serwer nie potwierdzi w 10 s, telefon sam podniesie alarm.
+    LocalAlarm.onEvent(context, eventId, type, sender)
   }
 
   /**
