@@ -185,6 +185,15 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.36. Testy klasyfikacji w dwóch warstwach (2026-12-13, P1-1)
+
+- **Problem:** scenariusze S1–S8 (`PriorityScenariosTest`) sprawdzały osiem konkretnych przypadków przez całe API. Nie pokazywały, czy progi są ustawione dokładnie na granicach, ani jak zachowują się wszystkie kombinacje roli i słowa.
+- **Decyzja:** dwie warstwy testów.
+  - `ClassificationMatrixTest` – czysta logika (`PriorityEvaluator` + obie strategie, bez Springa, bazy i HTTP). Progi sprawdzane parami po obu stronach granicy (24/25, 49/50, 79/80) i pełna macierz: 5 ról + nieznany numer × brak słowa i trzy poziomy słowa, z wyliczoną sumą punktów. Działa w ułamku sekundy, więc nadaje się do szybkiego sprawdzania zmian kalibracji.
+  - `ClassificationEdgeCasesTest` – przypadki z READAI §7.3 i §9 przez HTTP, bo zależą od kilku kroków potoku naraz (normalizacja numeru, dopasowanie słów, typ zdarzenia).
+- **Wnioski z macierzy (materiał do pracy):** słowo „wysokie” (40) podnosi kontakt HIGH do CRITICAL (90), a słowo „średnie” (25) kontakt MEDIUM do HIGH (50). Kontakt NONE ze słowem „wysokim” zostaje na MEDIUM (40). Nieznany numer nie przekroczy HIGH (maks. 55), czyli obca osoba nigdy nie wywoła alarmu krytycznego – zgodnie z intencją READAI §7.2.
+- **Wynik:** 47 nowych przypadków, cały backend 246 testów bez błędów. Kod produkcyjny bez zmian.
+
 ### 2.35. Lokalny alarm bez internetu (2026-12-13, P1-13)
 
 - **Co robi:** SMS albo nieodebrane połączenie od kontaktu z rolą krytyczną (kopia kontaktów na telefonie z P1-12) → po 10 s telefon sprawdza, czy zdarzenie wciąż czeka w buforze wysyłki. Jeśli tak (brak sieci, serwer nie odpowiada), sam pokazuje alarm na kanale krytycznym i powtarza go co 5 min. Jedno powiadomienie na osobę, z licznikiem połączeń i wiadomości.
