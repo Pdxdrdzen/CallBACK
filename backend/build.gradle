@@ -58,8 +58,9 @@ dependencies {
 
 flyway {
 	url = 'jdbc:postgresql://localhost:5432/callback_db'
-	user = 'callback_user'
-	password = 'callback_password'
+	// P2-6: dane dostępowe ze zmiennych środowiskowych (jak w .env), nie z repozytorium
+	user = System.getenv('DB_USER')
+	password = System.getenv('DB_PASSWORD')
 	locations = ['filesystem:src/main/resources/db/migration']
 }
 

@@ -31,23 +31,27 @@ CallBACK to system inteligentnej segregacji (triage) wiadomości przychodzących
 
 W głównym katalogu projektu znajduje się plik [docker-compose.yml](file:///c:/Users/Przemyslaw/.gemini/antigravity-ide/scratch/callback-app/docker-compose.yml) konfigurujący kontenery bazodanowe i kolejkowe w izolowanej sieci mostkowej `callback-net`:
 
+Dane dostępowe do bazy i brokera nie są zapisane w repozytorium. Przed pierwszym uruchomieniem skopiuj wzór i wpisz własne hasła:
+
 ```bash
+cp .env.example .env
 docker compose up -d
 ```
 
+Plik `.env` czyta zarówno `docker compose`, jak i backend (`spring.config.import` w `application.properties`). Porty kontenerów są otwarte tylko dla tego komputera (`127.0.0.1`).
+
 #### Usługi:
 1. **PostgreSQL 15 (`callback-db`)**:
-   - Port zewnętrzny: `5432`
+   - Port: `127.0.0.1:5432`
    - Baza danych: `callback_db`
-   - Użytkownik: `callback_user`
-   - Hasło: `callback_password`
-   - Healthcheck: `pg_isready -U callback_user -d callback_db -t 3`
+   - Użytkownik i hasło: `DB_USER`, `DB_PASSWORD` z pliku `.env`
+   - Healthcheck: `pg_isready` dla tego użytkownika i bazy
    - Limit pamięci RAM: `512MB`
    - Wolumen trwały: `pgdata`
 
 2. **RabbitMQ 3 Management (`callback-rabbitmq`)**:
-   - Port protokołu AMQP: `5672`
-   - Panel administracyjny HTTP: `http://localhost:15672` (użytkownik: `callback_user`, hasło: `callback_password`)
+   - Port protokołu AMQP: `127.0.0.1:5672`
+   - Panel administracyjny HTTP: `http://localhost:15672` (użytkownik i hasło: `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` z pliku `.env`)
    - Healthcheck: `rabbitmq-diagnostics -q ping`
    - Limit pamięci RAM: `512MB`
    - Wolumen trwały: `rabbitmq_data`
@@ -65,13 +69,13 @@ Zarządzanie schematem bazy danych odbywa się za pomocą narzędzia **Flyway**.
 ```properties
 # PostgreSQL Configuration
 spring.datasource.url=jdbc:postgresql://localhost:5432/callback_db
-spring.datasource.username=callback_user
-spring.datasource.password=callback_password
+spring.datasource.username=${DB_USER}
+spring.datasource.password=${DB_PASSWORD}
 spring.datasource.driver-class-name=org.postgresql.Driver
 
 # Hibernate / JPA
 spring.jpa.hibernate.ddl-auto=validate
-spring.jpa.show-sql=true
+spring.jpa.show-sql=false
 spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
 
 # Flyway Migration Configuration
