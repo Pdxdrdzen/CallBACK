@@ -1,0 +1,22 @@
+@startuml 06-stany-przypomnienia
+!pragma layout smetana
+!include _styl.iuml
+hide empty description
+
+state "Otwarte" as OPEN : co interwał ponowne powiadomienie\n(5 min krytyczne, 30 min wysokie);\nodpowiedź „Nie” tylko zapisywana w historii
+state "Potwierdzone" as ACK
+state "Oddzwoniono" as CALLED
+state "Zamknięte\nautomatycznie" as AUTO
+state "Wygasłe" as EXP
+
+[*] --> OPEN : zdarzenie krytyczne lub wysokie\nod osoby bez otwartego przypomnienia
+OPEN --> OPEN : kolejne zdarzenie od tej osoby\n(zliczenie, ewentualnie\npodniesienie poziomu)
+OPEN --> ACK : „Zareagowałem”
+OPEN --> CALLED : „Oddzwoniłem”
+OPEN --> AUTO : połączenie wychodzące do tej osoby\nlub odebrane od niej
+OPEN --> EXP : przypomnienie wysokie\nstarsze niż 12 h
+ACK --> [*]
+CALLED --> [*]
+AUTO --> [*]
+EXP --> [*]
+@enduml

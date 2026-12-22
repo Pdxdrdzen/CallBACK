@@ -1,0 +1,151 @@
+@startuml 04-erd-baza-danych
+!pragma layout smetana
+!include _styl.iuml
+hide circle
+skinparam linetype ortho
+skinparam ClassFontStyle bold
+
+' Stan po migracjach V1–V14 (backend/src/main/resources/db/migration).
+' PK – klucz główny, FK – klucz obcy, U – wartość unikalna.
+
+entity "users\n(użytkownicy)" as users {
+  * id : UUID <<PK>>
+  --
+  * email : VARCHAR(255) <<U>>
+  * password_hash : VARCHAR(255)
+  * role : VARCHAR(50)
+    phone_number : VARCHAR(30)
+  * keywords_from_unknown_numbers : BOOLEAN
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+
+entity "contacts\n(kontakty)" as contacts {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * name : VARCHAR(150)
+  * phone_number : VARCHAR(30)
+    email : VARCHAR(255)
+  * priority_role : VARCHAR(50)
+  * created_at : TIMESTAMPTZ
+  ..
+  U(user_id, phone_number)
+}
+
+entity "emergency_keywords\n(słowa alarmowe)" as keywords {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * keyword : VARCHAR(100)
+  * weight : INT  (25 / 40 / 55)
+  * is_regex : BOOLEAN
+  * is_active : BOOLEAN
+}
+
+entity "notification_rules\n(ustawienia powiadomień)" as rules {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * level : VARCHAR(20)
+  * sound : VARCHAR(20)
+  * vibration : VARCHAR(20)
+  * override_dnd : BOOLEAN
+  ..
+  U(user_id, level)
+}
+
+entity "incoming_messages\n(zdarzenia)" as messages {
+  * id : UUID <<PK>>
+  --
+  * recipient_user_id : UUID <<FK>>
+  * event_id : UUID
+  * event_type : VARCHAR(30)
+  * sender_identifier : VARCHAR(100)
+    raw_content : TEXT
+    sanitized_content : TEXT
+    priority_score : INTEGER
+    calculated_priority : VARCHAR(50)
+  * status : VARCHAR(50)
+  * missed_call_notice : BOOLEAN
+    reminder_id : UUID <<FK>>
+    merged_into_id : UUID <<FK>>
+  * occurred_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  ..
+  U(recipient_user_id, event_id)
+}
+
+entity "reminders\n(przypomnienia)" as reminders {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+    contact_id : UUID <<FK>>
+  * person_key : VARCHAR(100)
+  * level : VARCHAR(20)
+  * status : VARCHAR(20)
+  * message_count : INTEGER
+  * missed_call_count : INTEGER
+  * first_event_at : TIMESTAMPTZ
+  * last_event_at : TIMESTAMPTZ
+  * next_reminder_at : TIMESTAMPTZ
+  * reminders_sent : INTEGER
+    last_reminded_at : TIMESTAMPTZ
+    closed_at : TIMESTAMPTZ
+    close_reason : VARCHAR(30)
+  * version : BIGINT
+}
+
+entity "reminder_responses\n(odpowiedzi)" as responses {
+  * id : UUID <<PK>>
+  --
+  * reminder_id : UUID <<FK>>
+  * response : VARCHAR(20)
+  * responded_at : TIMESTAMPTZ
+}
+
+entity "user_devices\n(urządzenia)" as devices {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * fcm_token : VARCHAR(4096) <<U>>
+  * created_at : TIMESTAMPTZ
+  * last_seen_at : TIMESTAMPTZ
+}
+
+entity "refresh_tokens\n(sesje)" as tokens {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * token_hash : VARCHAR(64) <<U>>
+  * family_id : UUID
+    replaced_by_id : UUID <<FK>>
+  * created_at : TIMESTAMPTZ
+  * expires_at : TIMESTAMPTZ
+    revoked_at : TIMESTAMPTZ
+}
+
+entity "outbox_events\n(zdarzenia do wysłania)" as outbox {
+  * id : UUID <<PK>>
+  --
+  * aggregate_type : VARCHAR(100)
+  * aggregate_id : VARCHAR(100)
+  * event_type : VARCHAR(100)
+  * payload : JSONB
+  * processed : BOOLEAN
+  * created_at : TIMESTAMPTZ
+}
+
+users ||--o{ contacts
+users ||--o{ keywords
+users ||--o{ rules
+users ||--o{ messages
+users ||--o{ reminders
+users ||--o{ devices
+users ||--o{ tokens
+contacts |o--o{ reminders
+reminders ||--o{ responses
+reminders |o--o{ messages
+messages |o--o{ messages : scalone z
+tokens |o--o| tokens : zastąpiony przez
+@enduml

@@ -191,6 +191,14 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.38. Diagramy UML jako tekst w PlantUML, skupione na projekcie (2026-12-20, P3-6)
+
+- **Zakres:** praca opisuje przede wszystkim projekt systemu, więc diagramy pokazują zachowanie i strukturę danych, a nie klasy i wywołania metod. Zamiast planowanych sekwencji technicznych (kontroler → potok → Outbox) jest jedna sekwencja na poziomie aktorów (nadawca, telefon, serwer, użytkownik) dla scenariusza S1. Szczegóły kodu opisują notatki i rozdział implementacji.
+- **Zestaw:** przypadki użycia; aktywność „pierwsze uruchomienie”; obsługa zdarzenia jako trzy osobne diagramy aktywności – telefon (z alarmem lokalnym), serwer (nadanie priorytetu), użytkownik (reakcja i przypomnienia). Pierwsza wersja była jednym diagramem z torami, ale po wydruku była nieczytelna (za szeroka, linie przechodziły między torami); ERD; wdrożenie (telefon, serwer, kontenery, FCM); maszyna stanów przypomnienia; sekwencja S1.
+- **Dlaczego PlantUML:** diagram jest plikiem tekstowym w repozytorium – zmiana w projekcie to kilka linii i ponowne wygenerowanie obrazu, a historia zmian jest w Git. Ma pełną notację UML (Mermaid nie ma porządnego diagramu przypadków użycia).
+- **Układ bez Graphviza:** `!pragma layout smetana` – wbudowany układacz PlantUML, więc do generowania wystarczy Java. Ograniczenie: ignoruje położenie notatek (`note bottom of`), dlatego w diagramie przypadków użycia warunki są w opisie pod rysunkiem, a nie w notatkach.
+- **Wygląd:** czarno-biały, bez cieni i bez tytułów w obrazie (podpis jest pod rysunkiem w pracy).
+
 ### 2.37. Dane dostępowe w pliku `.env` (2026-12-19, P2-6)
 
 - **Problem:** hasła do bazy i brokera były wpisane wprost w `docker-compose.yml`, `application.properties`, `build.gradle` i README – trafiały do repozytorium i do każdego zrzutu ekranu konfiguracji.

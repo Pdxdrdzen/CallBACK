@@ -1,0 +1,51 @@
+@startuml 01-przypadki-uzycia
+!pragma layout smetana
+!include _styl.iuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Użytkownik" as U
+actor "Nadawca\n(osoba pisząca\nlub dzwoniąca)" as N
+actor "Czas" as C <<zegar>>
+
+rectangle "System CallBACK" {
+  package "Konfiguracja" {
+    usecase "Założenie konta\ni logowanie" as UC1
+    usecase "Zarządzanie kontaktami\ni ich rolami" as UC2
+    usecase "Zarządzanie\nsłowami alarmowymi" as UC3
+    usecase "Włączenie słów\ndla nieznanych numerów" as UC3b
+    usecase "Ustawienie dźwięku\ni wibracji dla poziomu" as UC4
+    usecase "Odsłuchanie\npowiadomienia próbnego" as UC4b
+    usecase "Sprawdzenie gotowości\ntelefonu" as UC5
+  }
+
+  package "Obsługa zdarzeń" {
+    usecase "Wysłanie SMS-a\nlub nieodebrane połączenie" as UC10
+    usecase "Nadanie priorytetu\nzdarzeniu" as UC11
+    usecase "Powiadomienie\nwedług priorytetu" as UC12
+    usecase "Alarm lokalny\nbez internetu" as UC13
+    usecase "Przypomnienie\naż do reakcji" as UC14
+    usecase "Potwierdzenie reakcji\nlub oddzwonienie" as UC7
+    usecase "Przegląd zdarzeń\ni przypomnień" as UC6
+  }
+}
+
+U --> UC1
+U --> UC2
+U --> UC3
+U --> UC4
+U --> UC5
+UC3b ..> UC3 : <<extend>>
+UC4b ..> UC4 : <<extend>>
+
+N --> UC10
+UC10 ..> UC11 : <<include>>
+UC11 ..> UC12 : <<include>>
+UC13 ..> UC12 : <<extend>>
+
+C --> UC14
+U --> UC7
+U --> UC6
+
+
+@enduml
