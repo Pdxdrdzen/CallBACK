@@ -5,7 +5,7 @@ hide circle
 skinparam linetype ortho
 skinparam ClassFontStyle bold
 
-' Stan po migracjach V1–V15 (backend/src/main/resources/db/migration).
+' Stan po migracjach V1–V16 (backend/src/main/resources/db/migration).
 ' PK – klucz główny, FK – klucz obcy, U – wartość unikalna.
 
 entity "users\n(użytkownicy)" as users {
@@ -14,6 +14,7 @@ entity "users\n(użytkownicy)" as users {
   * email : VARCHAR(255) <<U>>
   * password_hash : VARCHAR(255)
   * role : VARCHAR(50)
+    first_name : VARCHAR(50)
     phone_number : VARCHAR(30)
   * keywords_from_unknown_numbers : BOOLEAN
   * created_at : TIMESTAMPTZ

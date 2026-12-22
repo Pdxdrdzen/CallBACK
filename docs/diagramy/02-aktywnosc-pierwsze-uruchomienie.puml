@@ -11,7 +11,7 @@ else (nie)
     :Podanie numeru telefonu;
     :Wpisanie kodu z SMS-a;
   repeat while (Kod poprawny?) is (nie) not (tak)
-  :Podanie e-maila\ni dwukrotnie hasła;
+  :Podanie imienia, e-maila\ni dwukrotnie hasła;
 endif
 :Nadanie uprawnień:\nSMS, rejestr połączeń,\nkontakty, powiadomienia;
 :Dodanie kontaktów\ni nadanie im ról\n(krytyczny ... brak);
@@ -22,7 +22,7 @@ if (Zmienić dźwięki\nlub wibracje?) then (tak)
 else (nie)
 endif
 repeat
-  :Ekran „Czy CallBACK będzie działać”;
+  :Ekran „Konfiguracja urządzenia”;
   backward :Otwarcie wskazanego ustawienia\ntelefonu i poprawienie go\n(np. bateria, autostart,\n„Nie przeszkadzać”);
 repeat while (Są problemy?) is (tak) not (nie)
 :CallBACK czuwa w tle;

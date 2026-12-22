@@ -79,7 +79,7 @@ function ReminderCard({ reminder, onAnswer }) {
 
 const styles = StyleSheet.create({
   card: { borderWidth: 2, borderColor: colors.gold, paddingBottom: space(2) },
-  critical: { borderColor: colors.brand },
+  critical: { borderColor: colors.critical },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   who: { ...type.title, marginTop: space(3) },
   what: { ...type.body, marginBottom: space(4) },

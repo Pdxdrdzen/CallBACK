@@ -15,7 +15,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 **Rejestracja (od 2026-12-22, P1-17: trzy żądania)**
 1. `POST /api/v1/auth/phone/code` z `{"phoneNumber": "600 100 200"}` → SMS z 6-cyfrowym kodem i `{"phoneNumber": "+48600100200", "resendAfter": 60, "expiresIn": 600}`. Numer musi być komórkowy (inaczej 400 z `fields.phoneNumber`). Kolejny kod na ten sam numer po 60 s, najwyżej 5 na dobę (429 z `Retry-After`).
 2. `POST /api/v1/auth/phone/verify` z `{"phoneNumber": "+48600100200", "code": "123456"}` → `{"verificationToken": "...", "expiresIn": 1800}`. Zły lub nieaktualny kod → 400 z `fields.code`; po 5 błędach kod przestaje działać.
-3. `POST /api/v1/auth/register` z `{"email": "jan@example.com", "password": "...", "verificationToken": "..."}` → para tokenów jak przy logowaniu (niżej). Numer konta pochodzi z potwierdzenia, nie z treści żądania. Token jest jednorazowy, ale nieudana rejestracja (np. zajęty e-mail) go nie zużywa; nieważny → 400 z `fields.verificationToken`.
+3. `POST /api/v1/auth/register` z `{"firstName": "Jan", "email": "jan@example.com", "password": "...", "verificationToken": "..."}` (`firstName` opcjonalne, do 50 znaków) → para tokenów jak przy logowaniu (niżej). Numer konta pochodzi z potwierdzenia, nie z treści żądania. Token jest jednorazowy, ale nieudana rejestracja (np. zajęty e-mail) go nie zużywa; nieważny → 400 z `fields.verificationToken`.
 
 * **Hasło:** co najmniej 8 znaków, mała i wielka litera, cyfra i znak specjalny; najwyżej 72 bajty (limit BCrypt). Inaczej 400 z `fields.password`. Logowanie na starsze konta działa bez zmian.
 * **Wysyłka SMS-ów:** `callback.sms.provider=log` (domyślnie) nic nie wysyła, tylko wypisuje kod w logu serwera – wyłącznie do pracy lokalnej. Prawdziwy dostawca to nowa klasa implementująca `SmsGateway`.
@@ -32,8 +32,8 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 * **Błędy:** nieznany, wygasły lub zużyty refresh token → `401` `{"message": "Sesja wygasła. Zaloguj się ponownie."}`; brak pola → `400` z `fields.refreshToken`.
 
 **Profil zalogowanego użytkownika**
-* `GET /api/v1/users/me` → `{"email": "jan@example.com", "phoneNumber": "+48600100200", "keywordsFromUnknownNumbers": false}` (`phoneNumber` = `null` dla kont sprzed V4; numer w formacie E.164)
-* `PUT /api/v1/users/me` z `{"phoneNumber": "600100200"}` → zmieniony profil; zły format = 400 z polem `fields.phoneNumber`.
+* `GET /api/v1/users/me` → `{"email": "jan@example.com", "firstName": "Jan", "phoneNumber": "+48600100200", "keywordsFromUnknownNumbers": false}` (`phoneNumber` = `null` dla kont sprzed V4; numer w formacie E.164)
+* `PUT /api/v1/users/me` z `{"firstName": "Jan", "phoneNumber": "600100200"}` → zmieniony profil; pominięte `firstName` zostaje bez zmian, puste usuwa imię; zły format = 400 z polem `fields.phoneNumber`.
 * `PUT /api/v1/users/me/settings` z `{"keywordsFromUnknownNumbers": true}` → zmieniony profil. Ustawienie decyduje, czy słowa kluczowe działają dla numerów spoza kontaktów (READAI §7.2, scenariusze S7/S8); domyślnie `false`. Brak wartości = 400 z polem `fields.keywordsFromUnknownNumbers`. Dla kontaktu z rolą NONE słowa działają zawsze.
 
 **Numery telefonów (od 2026-12-09, P0-5):** w kontaktach, rejestracji i profilu numer można podać w dowolnym typowym zapisie („600 100 200”, „+48 600-100-200”, „0048600100200”). Serwer zapisuje go i zwraca w formacie E.164 (`+48600100200`); numer bez prefiksu kraju jest traktowany jako polski. Nierozpoznany numer daje 400, a numer, który użytkownik ma już w kontaktach – 409; oba z `{"message": ..., "fields": {"phoneNumber": ...}}`.

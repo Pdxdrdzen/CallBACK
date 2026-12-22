@@ -64,7 +64,7 @@ export function Button({ label, icon, onPress, kind = 'primary', busy = false, d
       ) : (
         <>
           {icon ? <Icon name={icon} size={20} color={color} /> : null}
-          <Text style={[styles.buttonText, { color }]}>{label}</Text>
+          <Text style={[styles.buttonText, icon && styles.buttonTextWithIcon, { color }]}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -117,6 +117,36 @@ export function Row({ title, note, icon, iconColor, right, first = false, onPres
     >
       {content}
     </Pressable>
+  );
+}
+
+export function EmptyState({ icon, title, children, action, onAction, examples, onHelp }) {
+  return (
+    <View>
+      <Card style={styles.empty}>
+        <View style={styles.emptyIcon}>
+          <Icon name={icon} size={32} />
+        </View>
+        <Text accessibilityRole="header" style={styles.emptyTitle}>
+          {title}
+        </Text>
+        <Text style={styles.emptyText}>{children}</Text>
+        <Button icon="plus" label={action} onPress={onAction} style={styles.emptyAction} />
+      </Card>
+      <Text style={styles.examplesTitle}>Zacznij od przykładu</Text>
+      <List>
+        {examples.map((example, i) => (
+          <Row
+            key={example.title}
+            first={i === 0}
+            title={example.title}
+            right={<LevelBadge id={example.level} label={example.label} />}
+            onPress={example.onPress}
+          />
+        ))}
+      </List>
+      <Button kind="quiet" icon="help-circle" label="Nie wiesz, jak zacząć?" onPress={onHelp} style={styles.emptyHelp} />
+    </View>
   );
 }
 
@@ -217,6 +247,7 @@ const styles = StyleSheet.create({
   button_danger: { minHeight: touch },
   buttonDisabled: { backgroundColor: colors.line },
   buttonText: { ...type.strong, textAlign: 'center' },
+  buttonTextWithIcon: { flexShrink: 1 },
   pressed: { opacity: 0.7 },
 
   field: { marginBottom: space(5) },
@@ -246,6 +277,21 @@ const styles = StyleSheet.create({
   },
   rowLine: { borderTopWidth: 1, borderColor: colors.line },
   rowMain: { flex: 1 },
+
+  empty: { alignItems: 'center', paddingVertical: space(6) },
+  emptyIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brandSoft,
+  },
+  emptyTitle: { ...type.heading, textAlign: 'center', marginTop: space(4) },
+  emptyText: { ...type.soft, textAlign: 'center', marginTop: space(2) },
+  emptyAction: { alignSelf: 'stretch', marginTop: space(5) },
+  examplesTitle: { ...type.strong, marginTop: space(2), marginBottom: space(2) },
+  emptyHelp: { marginTop: space(3), paddingHorizontal: 0 },
 
   badge: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: space(2.5), paddingVertical: 3 },
   badgeText: { ...type.small, fontWeight: '700' },

@@ -149,6 +149,7 @@ object LocalAlarm {
       .setStyle(NotificationCompat.BigTextStyle().bigText("$text\nBez internetu – CallBACK przypomni ponownie za ${REPEAT_MS / 60_000} min."))
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setPriority(NotificationCompat.PRIORITY_MAX)
+      .setColor(CallbackNotifications.CRITICAL_COLOR)
       .setOngoing(true)
       .addAction(0, "Oddzwoń", dial)
       .addAction(0, "Zareagowałem", ack)

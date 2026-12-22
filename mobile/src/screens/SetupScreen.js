@@ -75,7 +75,7 @@ export function setupChecks(device, upload, refresh) {
     {
       id: 'notifications',
       title: 'Powiadomienia',
-      why: 'Przypomnienia o ważnych osobach przychodzą jako powiadomienia.',
+      why: 'Bez tej zgody nie zobaczysz alarmów ani przypomnień.',
       ok: device.notificationsEnabled && device.criticalChannelEnabled,
       action: 'Włącz',
       onFix: () =>
@@ -110,17 +110,17 @@ export default function SetupScreen({ device, upload, onRefresh, onBack }) {
 
   return (
     <View>
-      <Heading title="Działanie na telefonie" onBack={onBack}>
+      <Heading title="Konfiguracja urządzenia" onBack={onBack}>
         {checks.length === 0
           ? 'Nie udało się sprawdzić ustawień telefonu.'
           : failing.length === 0
-            ? 'Wszystko ustawione. CallBACK może działać w tle.'
-            : 'Popraw te ustawienia, żeby nie przegapić alarmu.'}
+            ? 'Wszystko gotowe!'
+            : 'Jeszcze tylko to, co poniżej. Bez tego alarm może do Ciebie nie dotrzeć.'}
       </Heading>
       {failing.map((check, i) => (
         <Card key={check.id}>
           <View style={styles.head}>
-            <Icon name="alert-triangle" color={colors.danger} />
+            <Icon name="alert-triangle" color={colors.warning} />
             <Text style={styles.title}>{check.title}</Text>
           </View>
           <Text style={styles.why}>{check.why}</Text>

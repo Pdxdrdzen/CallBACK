@@ -1,13 +1,14 @@
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { ROLES, formatPhone, roleById } from '../catalog';
+import { EXAMPLE_CONTACTS } from '../examples';
 import { space } from '../theme';
-import { Button, Choice, Field, Heading, LevelBadge, List, Notice, Row } from '../ui';
+import { Button, Choice, EmptyState, Field, Heading, LevelBadge, List, Notice, Row } from '../ui';
 import { useBack } from '../useBack';
 
 const EMPTY = { name: '', phoneNumber: '', priorityRole: 'MEDIUM' };
 
-export default function ContactsScreen({ contacts, onSave, onDelete, onEditing, footer }) {
+export default function ContactsScreen({ contacts, onSave, onDelete, onEditing, onHelp, footer }) {
   const [editing, setEditing] = useState(null);
 
   const open = useCallback(
@@ -50,17 +51,33 @@ export default function ContactsScreen({ contacts, onSave, onDelete, onEditing, 
 
   return (
     <View>
-      <Heading title={footer ? 'Kto jest ważny?' : 'Kontakty'}>
-        {empty || footer ? 'Dodaj osoby, których wiadomości i połączeń nie chcesz przegapić.' : null}
-      </Heading>
+      <Heading title="Kontakty" />
 
-      <Button
-        kind={footer && !empty ? 'secondary' : 'primary'}
-        icon="plus"
-        label="Dodaj kontakt"
-        onPress={() => open({ ...EMPTY })}
-        style={{ marginBottom: space(5) }}
-      />
+      {empty ? (
+        <EmptyState
+          icon="users"
+          title="Od kogo nie chcesz przegapić telefonu?"
+          action="Dodaj kontakt"
+          onAction={() => open({ ...EMPTY })}
+          examples={EXAMPLE_CONTACTS.map((c) => ({
+            title: c.name,
+            level: c.priorityRole,
+            label: roleById[c.priorityRole].label,
+            onPress: () => open({ ...EMPTY, ...c }),
+          }))}
+          onHelp={onHelp}
+        >
+          Dodaj kontakt i ustaw mu priorytet. Im wyższy, tym głośniej damy znać o SMS-ie albo nieodebranym połączeniu.
+        </EmptyState>
+      ) : (
+        <Button
+          kind={footer ? 'secondary' : 'primary'}
+          icon="plus"
+          label="Dodaj kontakt"
+          onPress={() => open({ ...EMPTY })}
+          style={{ marginBottom: space(5) }}
+        />
+      )}
 
       {empty ? null : (
         <List>
@@ -109,7 +126,7 @@ function ContactForm({ initial, onSubmit, onCancel, onDelete }) {
   };
 
   const confirmDelete = () =>
-    Alert.alert('Usunąć kontakt?', `${initial.name} nie będzie już na liście ważnych osób.`, [
+    Alert.alert('Usunąć kontakt?', `Nie dostaniesz już powiadomień o SMS-ach i połączeniach od: ${initial.name}.`, [
       { text: 'Anuluj', style: 'cancel' },
       { text: 'Usuń', style: 'destructive', onPress: () => run(onDelete) },
     ]);
@@ -120,7 +137,7 @@ function ContactForm({ initial, onSubmit, onCancel, onDelete }) {
 
       <Notice>{error}</Notice>
 
-      <Field label="Imię" value={values.name} onChangeText={set('name')} placeholder="Babcia" error={fields.name} />
+      <Field label="Imię" value={values.name} onChangeText={set('name')} placeholder="np. Mama" error={fields.name} />
       <Field
         label="Numer telefonu"
         value={values.phoneNumber}
@@ -129,7 +146,7 @@ function ContactForm({ initial, onSubmit, onCancel, onDelete }) {
         placeholder="600 000 000"
         error={fields.phoneNumber}
       />
-      <Choice label="Jak ważna jest ta osoba?" options={ROLES} value={values.priorityRole} onChange={set('priorityRole')} />
+      <Choice label="Priorytet" options={ROLES} value={values.priorityRole} onChange={set('priorityRole')} />
 
       <View style={{ gap: space(2) }}>
         <Button

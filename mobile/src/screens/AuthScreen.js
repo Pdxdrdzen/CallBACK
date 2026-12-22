@@ -37,7 +37,7 @@ export default function AuthScreen({ onAuthenticated }) {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
           <Logo size={44} />
-          <Text style={styles.tagline}>Nie przegap ważnych osób.</Text>
+          <Text style={styles.tagline}>Nie przegap tego, co pilne.</Text>
         </View>
 
         <Text accessibilityRole="header" style={styles.title}>Logowanie</Text>

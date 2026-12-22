@@ -7,10 +7,10 @@ import { Button, Card, Heading, LevelBadge, Notice } from '../ui';
 // P1-11: jak brzmi każdy poziom. Reguły są na serwerze (P1-6), telefon buduje z nich kanały Androida.
 
 const LEVELS = [
-  { id: 'CRITICAL', label: 'Krytyczny', hint: 'Alarm, którego nie wolno przegapić.' },
-  { id: 'HIGH', label: 'Wysoki', hint: 'Ważna wiadomość lub połączenie.' },
-  { id: 'MEDIUM', label: 'Średni', hint: 'Zwykła wiadomość od ważnej osoby.' },
-  { id: 'LOW', label: 'Niski', hint: 'Mniej ważne zdarzenia.' },
+  { id: 'CRITICAL', label: 'Krytyczny', hint: 'Najpilniejsze sprawy.' },
+  { id: 'HIGH', label: 'Wysoki', hint: 'Pilne wiadomości i połączenia.' },
+  { id: 'MEDIUM', label: 'Średni', hint: 'Zwykłe wiadomości od Twoich kontaktów.' },
+  { id: 'LOW', label: 'Niski', hint: 'Sprawy, które mogą poczekać.' },
 ];
 
 const SOUNDS = [
@@ -30,7 +30,7 @@ const VIBRATIONS = [
 export default function NotificationsScreen({ rules, onSave, onReset, onBack }) {
   return (
     <View>
-      <Heading title="Dźwięk i wibracja" onBack={onBack}>
+      <Heading title="Ustawienia powiadomień" onBack={onBack}>
         {rules.length === 0 ? 'Nie udało się wczytać ustawień.' : null}
       </Heading>
       {LEVELS.map((level) => {

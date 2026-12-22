@@ -13,7 +13,7 @@ import AuthScreen from './src/screens/AuthScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
 import KeywordsScreen from './src/screens/KeywordsScreen';
 import HomeScreen from './src/screens/HomeScreen';
-import SettingsScreen, { HelpScreen, PhoneScreen } from './src/screens/SettingsScreen';
+import SettingsScreen, { HelpScreen, ProfileScreen } from './src/screens/SettingsScreen';
 import SetupScreen from './src/screens/SetupScreen';
 import DevEventsScreen from './src/screens/DevEventsScreen';
 import RemindersSection from './src/screens/RemindersSection';
@@ -26,7 +26,7 @@ const TABS = [
   { id: 'settings', label: 'Ustawienia', icon: 'settings' },
 ];
 
-const SETTINGS_PAGES = ['notifications', 'setup', 'phone', 'help', 'events'];
+const SETTINGS_PAGES = ['notifications', 'setup', 'profile', 'help', 'events'];
 
 export default function App() {
   return (
@@ -50,6 +50,8 @@ function Main() {
   const [events, setEvents] = useState([]);
   const [upload, setUpload] = useState(null);
   const [reminders, setReminders] = useState([]);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [reachedAt, setReachedAt] = useState(0);
   const [rules, setRules] = useState([]);
   const scrollRef = useRef(null);
 
@@ -63,6 +65,7 @@ function Main() {
     setLoaded(false);
     setLoadError(null);
     setTab('home');
+    setHelpOpen(false);
     setPhase('auth');
   }, []);
 
@@ -90,6 +93,7 @@ function Main() {
       setProfile(me);
       setReminders(r.filter((x) => x.status === 'OPEN'));
       setLoaded(true);
+      setReachedAt(Date.now());
       // P1-12: imiona w powiadomieniach i role do alarmu bez internetu (P1-13) – kopia na telefonie.
       CallbackSensors.setContacts(c.map(({ name, phoneNumber, priorityRole }) => ({ name, phoneNumber, priorityRole })));
     } catch (e) {
@@ -145,10 +149,15 @@ function Main() {
   }, []);
 
   const scrollTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
-  useEffect(scrollTop, [tab, phase]);
+  useEffect(scrollTop, [tab, phase, helpOpen]);
 
   const backToSettings = useCallback(() => setTab('settings'), []);
   useBack(phase === 'app' && SETTINGS_PAGES.includes(tab), backToSettings);
+
+  const openHelp = useCallback(() => setHelpOpen(true), []);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  useBack(helpOpen, closeHelp);
+  const uploadState = upload?.lastErrorAt < reachedAt ? { ...upload, lastError: null } : upload;
 
   const pullRefresh = async () => {
     setRefreshing(true);
@@ -178,8 +187,8 @@ function Main() {
     await guard(() => api.deleteKeyword(id));
     await reload();
   };
-  const savePhone = async (phoneNumber) => {
-    setProfile(await guard(() => api.updateMe(phoneNumber)));
+  const saveProfile = async (values) => {
+    setProfile(await guard(() => api.updateMe(values)));
   };
   // P1-11: reguły z serwera -> stan ekranu i kanały Androida.
   const applyRules = (list) => {
@@ -229,7 +238,9 @@ function Main() {
   const inSetup = phase.startsWith('setup');
 
   let body;
-  if (phase === 'setup-contacts') {
+  if (helpOpen) {
+    body = <HelpScreen onBack={closeHelp} />;
+  } else if (phase === 'setup-contacts') {
     body = (
       <>
         <Steps current={1} total={2} />
@@ -238,9 +249,10 @@ function Main() {
           onSave={saveContact}
           onDelete={deleteContact}
           onEditing={scrollTop}
+          onHelp={openHelp}
           footer={
             <Button
-              label="Dalej"
+              label={contacts.length > 0 ? 'Dalej' : 'Pomiń na razie'}
               kind={contacts.length > 0 ? 'primary' : 'quiet'}
               onPress={() => setPhase('setup-keywords')}
               style={styles.next}
@@ -258,10 +270,12 @@ function Main() {
           onAdd={addKeyword}
           onDelete={deleteKeyword}
           onEditing={scrollTop}
+          onHelp={openHelp}
           footer={
             <View style={styles.next}>
               <Button
-                label="Gotowe"
+                label={keywords.length > 0 ? 'Gotowe' : 'Pomiń na razie'}
+                kind={keywords.length > 0 ? 'primary' : 'quiet'}
                 onPress={async () => {
                   await markSetupDone();
                   setPhase('app');
@@ -274,19 +288,19 @@ function Main() {
       </>
     );
   } else if (tab === 'contacts') {
-    body = <ContactsScreen contacts={contacts} onSave={saveContact} onDelete={deleteContact} onEditing={scrollTop} />;
+    body = <ContactsScreen contacts={contacts} onSave={saveContact} onDelete={deleteContact} onEditing={scrollTop} onHelp={openHelp} />;
   } else if (tab === 'keywords') {
-    body = <KeywordsScreen keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} onEditing={scrollTop} />;
+    body = <KeywordsScreen keywords={keywords} onAdd={addKeyword} onDelete={deleteKeyword} onEditing={scrollTop} onHelp={openHelp} />;
   } else if (tab === 'settings') {
     body = (
-      <SettingsScreen phone={profile?.phoneNumber} device={device} upload={upload} onOpen={setTab} onLogout={logout} />
+      <SettingsScreen profile={profile} device={device} upload={uploadState} onOpen={setTab} onLogout={logout} />
     );
   } else if (tab === 'notifications') {
     body = <NotificationsScreen rules={rules} onSave={saveRule} onReset={resetRule} onBack={backToSettings} />;
   } else if (tab === 'setup') {
-    body = <SetupScreen device={device} upload={upload} onRefresh={refreshDevice} onBack={backToSettings} />;
-  } else if (tab === 'phone') {
-    body = <PhoneScreen phone={profile?.phoneNumber} onSave={savePhone} onBack={backToSettings} />;
+    body = <SetupScreen device={device} upload={uploadState} onRefresh={refreshDevice} onBack={backToSettings} />;
+  } else if (tab === 'profile') {
+    body = <ProfileScreen profile={profile} onSave={saveProfile} onBack={backToSettings} />;
   } else if (tab === 'help') {
     body = <HelpScreen onBack={backToSettings} />;
   } else if (tab === 'events' && DEV_TOOLS) {
@@ -299,11 +313,12 @@ function Main() {
         reminders={reminders}
         reminderCards={<RemindersSection reminders={reminders} onAnswer={answerReminder} />}
         status={loadError ? 'error' : loaded ? 'ok' : 'loading'}
+        firstName={profile?.firstName}
         phone={profile ? profile.phoneNumber : undefined}
         contacts={contacts}
         keywords={keywords}
         device={device}
-        upload={upload}
+        upload={uploadState}
         onOpen={setTab}
       />
     );
@@ -334,7 +349,10 @@ function Main() {
                 key={t.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                onPress={() => setTab(t.id)}
+                onPress={() => {
+                  setHelpOpen(false);
+                  setTab(t.id);
+                }}
                 style={styles.tab}
               >
                 <Icon name={t.icon} size={24} color={active ? colors.brand : colors.textSoft} />

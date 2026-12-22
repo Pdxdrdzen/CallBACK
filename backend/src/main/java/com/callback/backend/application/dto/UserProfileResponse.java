@@ -8,6 +8,7 @@ package com.callback.backend.application.dto;
  */
 public record UserProfileResponse(
         String email,
+        String firstName,
         String phoneNumber,
         boolean keywordsFromUnknownNumbers
 ) {}

@@ -203,6 +203,14 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.41. Język aplikacji, puste ekrany i kolor krytyczny (2026-12-22, P1-19)
+
+- **Język:** teksty typu „ktoś ważny”, „mniej ważny”, „kogo pilnować” oceniały ludzi i brzmiały nienaturalnie. Teraz priorytet ma kontakt albo wiadomość, a nie człowiek. Gdy nic nie czeka, ekran Start wita po imieniu i mówi „Na ten moment nie masz żadnych priorytetowych powiadomień”.
+- **Puste ekrany:** Kontakty i Słowa bez wpisów wyglądały jak niedokończone. Zalecenia Nielsen Norman Group (Kate Kaplan, 2021, https://www.nngroup.com/articles/empty-state-interface-design/, dostęp 2026-12-22): nie zostawiać pustego miejsca, wyjaśnić w nim, co się tu pojawi i jak to dodać, oraz dać bezpośrednie wejście w zadanie. Stąd: ikona, jedno zdanie po co, przycisk, trzy przykłady otwierające wypełniony formularz i link do „Jak to działa”. Przykłady niczego nie zapisują same.
+- **Kolor krytyczny:** fiolet był też kolorem zwykłych przycisków, więc nie mówił o pilności. Teraz czerwony `#C62828` (biały tekst 5,6:1), zawsze z nazwą poziomu. Zmienia to decyzję z §2.39, że czerwony jest tylko dla błędów. Żeby czerwony nie stracił znaczenia, ustawienia do poprawienia mają teraz brązowy `#8A5300`.
+- **Fałszywy brak połączenia:** ekran konfiguracji pokazywał ostatni błąd wysyłki, nawet gdy aplikacja właśnie pobrała dane z serwera. Błąd starszy niż ostatnie udane pobranie jest teraz pomijany.
+- **Imię:** wymagane w formularzu aplikacji, opcjonalne w API, bo starsze konta go nie mają (NULL). Bez imienia powitanie zależy od pory dnia.
+
 ### 2.40. Rejestracja: najpierw potwierdzony numer, potem konto (2026-12-22, P1-17)
 
 - **Problem:** numer był sprawdzany tylko pod względem długości (123456789 przechodziło), nikt nie sprawdzał, czy należy do użytkownika, a z hasła wymagane było tylko 8 znaków.

@@ -34,6 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -157,6 +158,29 @@ class PhoneVerificationTest {
         assertThat(entry().getCodeHash()).doesNotContain(code);
         String token = tokenFrom(verifyCode(code));
         assertThat(entry().getTokenHash()).isNotEqualTo(token);
+    }
+
+    @Test
+    void firstNameIsSavedAndCanBeChangedOrRemoved() throws Exception {
+        String body = json("/api/v1/auth/register", Map.of("firstName", "  Ola ", "email", email(), "password", PASSWORD,
+                "verificationToken", TestPhones.verifiedToken(mockMvc)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String auth = "Bearer " + objectMapper.readTree(body).get("accessToken").asText();
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", auth))
+                .andExpect(jsonPath("$.firstName").value("Ola"));
+
+        updateProfile(auth, "{\"firstName\":\"Ala\",\"phoneNumber\":\"600100200\"}")
+                .andExpect(jsonPath("$.firstName").value("Ala"));
+        updateProfile(auth, "{\"phoneNumber\":\"600100200\"}").andExpect(jsonPath("$.firstName").value("Ala"));
+        updateProfile(auth, "{\"firstName\":\"\",\"phoneNumber\":\"600100200\"}")
+                .andExpect(jsonPath("$.firstName").doesNotExist());
+        updateProfile(auth, "{\"firstName\":\"%s\",\"phoneNumber\":\"600100200\"}".formatted("a".repeat(51)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.firstName").exists());
+    }
+
+    private ResultActions updateProfile(String auth, String body) throws Exception {
+        return mockMvc.perform(put("/api/v1/users/me").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @ParameterizedTest

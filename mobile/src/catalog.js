@@ -12,12 +12,12 @@ export const ROLES = [
   {
     id: 'MEDIUM',
     label: 'Średni',
-    hint: 'Zwykłe powiadomienie. Słowo alarmowe podnosi jego ważność.',
+    hint: 'Zwykłe powiadomienie. Słowo alarmowe podbija priorytet.',
   },
   {
     id: 'LOW',
     label: 'Niski',
-    hint: 'Ciche powiadomienie. Słowo alarmowe podnosi jego ważność.',
+    hint: 'Ciche powiadomienie. Słowo alarmowe podbija priorytet.',
   },
   {
     id: 'NONE',
@@ -30,17 +30,17 @@ export const LEVELS = [
   {
     id: 'HIGHEST',
     label: 'Najwyższy',
-    hint: 'Od osoby na poziomie średnim zrobi alarm krytyczny.',
+    hint: 'Podbija najmocniej: SMS od kontaktu o średnim priorytecie staje się krytyczny.',
   },
   {
     id: 'HIGH',
     label: 'Wysoki',
-    hint: 'Wyraźnie podnosi ważność wiadomości.',
+    hint: 'Podbija mocno: SMS od kontaktu o niskim priorytecie staje się wysoki.',
   },
   {
     id: 'MEDIUM',
     label: 'Średni',
-    hint: 'Trochę podnosi ważność wiadomości.',
+    hint: 'Podbija lekko: SMS od kontaktu o niskim priorytecie staje się średni.',
   },
 ];
 
@@ -57,4 +57,10 @@ export function plural(n, one, few, many) {
   const lastTwo = n % 100;
   const last = n % 10;
   return `${n} ${last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? few : many}`;
+}
+
+export function greeting(firstName) {
+  if (firstName) return `Cześć, ${firstName}!`;
+  const hour = new Date().getHours();
+  return hour >= 5 && hour < 18 ? 'Dzień dobry!' : 'Dobry wieczór!';
 }

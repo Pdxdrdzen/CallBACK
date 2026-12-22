@@ -1,32 +1,32 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { plural } from '../catalog';
+import { greeting, plural } from '../catalog';
 import { colors, space, type } from '../theme';
 import { Button, Card, Heading, List, Row } from '../ui';
 import { setupChecks } from './SetupScreen';
 
-export default function HomeScreen({ reminders, reminderCards, status, phone, contacts, keywords, device, upload, onOpen }) {
+export default function HomeScreen({ reminders, reminderCards, status, firstName, phone, contacts, keywords, device, upload, onOpen }) {
   const waiting = reminders.length > 0;
-  const title = waiting ? 'Czeka na reakcję' : status === 'ok' ? 'Nikt nie czeka' : 'Start';
+  const title = waiting ? 'Czeka na reakcję' : status === 'loading' ? 'Start' : greeting(firstName);
 
   return (
     <View>
       <Heading title={title}>
-        {!waiting && status === 'ok' ? 'Damy znać, gdy odezwie się ktoś ważny.' : null}
+        {!waiting && status === 'ok' ? 'Na ten moment nie masz żadnych priorytetowych powiadomień.' : null}
       </Heading>
       {reminderCards}
 
       {phone === null ? (
         <Card>
-          <Text style={type.heading}>Podaj swój numer</Text>
-          <Text style={styles.cardText}>Wpisz numer, na który dzwonią Twoi bliscy.</Text>
-          <Button label="Dodaj numer" onPress={() => onOpen('phone')} />
+          <Text style={type.heading}>Uzupełnij swoje dane</Text>
+          <Text style={styles.cardText}>Na koncie brakuje Twojego numeru telefonu.</Text>
+          <Button label="Uzupełnij" onPress={() => onOpen('profile')} />
         </Card>
       ) : null}
 
       {status === 'ok' && contacts.length === 0 ? (
         <Card>
-          <Text style={type.heading}>Kto jest dla Ciebie ważny?</Text>
-          <Text style={styles.cardText}>Dodaj pierwszą osobę, żebyśmy wiedzieli, kogo pilnować.</Text>
+          <Text style={type.heading}>Dodaj pierwszy kontakt</Text>
+          <Text style={styles.cardText}>Damy Ci znać, gdy ktoś z Twojej listy zadzwoni albo napisze.</Text>
           <Button label="Dodaj kontakt" icon="plus" onPress={() => onOpen('contacts')} />
         </Card>
       ) : null}
@@ -34,7 +34,7 @@ export default function HomeScreen({ reminders, reminderCards, status, phone, co
       <SetupStatus
         checks={setupChecks(device, upload, () => {})}
         ready={status === 'ok' && contacts.length > 0}
-        watched={contacts.filter((c) => c.priorityRole !== 'NONE').length}
+        watched={contacts.length}
         words={keywords.length}
         onOpen={() => onOpen('setup')}
       />
@@ -44,16 +44,15 @@ export default function HomeScreen({ reminders, reminderCards, status, phone, co
 
 function SetupStatus({ checks, ready, watched, words, onOpen }) {
   if (checks.length === 0) return null;
-  const failing = checks.filter((c) => !c.ok).length;
-  if (failing > 0) {
+  if (checks.some((c) => !c.ok)) {
     return (
       <List>
         <Row
           first
           icon="alert-triangle"
-          iconColor={colors.danger}
-          title="CallBACK może nie zadziałać"
-          note={`${plural(failing, 'rzecz', 'rzeczy', 'rzeczy')} do poprawienia`}
+          iconColor={colors.warning}
+          title="Dokończ konfigurację urządzenia"
+          note="Bez tego alarm może do Ciebie nie dotrzeć."
           onPress={onOpen}
         />
       </List>
@@ -67,7 +66,7 @@ function SetupStatus({ checks, ready, watched, words, onOpen }) {
         icon="check-circle"
         iconColor={colors.ok}
         title="CallBACK działa"
-        note={`Pilnuje ${plural(watched, 'osoby', 'osób', 'osób')}${words > 0 ? ` i ${plural(words, 'słowa', 'słów', 'słów')}` : ''}`}
+        note={`${plural(watched, 'kontakt', 'kontakty', 'kontaktów')}${words > 0 ? ` i ${plural(words, 'słowo alarmowe', 'słowa alarmowe', 'słów alarmowych')}` : ''}`}
       />
     </List>
   );

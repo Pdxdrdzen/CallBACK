@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LEVELS, SUGGESTED_KEYWORDS, levelById } from '../catalog';
+import { EXAMPLE_KEYWORDS } from '../examples';
 import { colors, radius, space, touch, type } from '../theme';
-import { Button, Choice, Field, Heading, Icon, LevelBadge, List, Notice, Row } from '../ui';
+import { Button, Choice, EmptyState, Field, Heading, Icon, LevelBadge, List, Notice, Row } from '../ui';
 import { useBack } from '../useBack';
 
-export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, footer }) {
-  const [adding, setAdding] = useState(false);
+export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, onHelp, footer }) {
+  const [adding, setAdding] = useState(null);
   const [error, setError] = useState(null);
 
   const toggle = useCallback(
@@ -17,12 +18,13 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, f
     },
     [onEditing],
   );
-  const close = useCallback(() => toggle(false), [toggle]);
-  useBack(adding, close);
+  const close = useCallback(() => toggle(null), [toggle]);
+  useBack(adding !== null, close);
 
   if (adding) {
     return (
       <KeywordForm
+        initial={adding}
         existing={keywords.map((k) => k.keyword)}
         onCancel={close}
         onSubmit={async (word, level) => {
@@ -43,7 +45,7 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, f
   };
 
   const confirmDelete = (k) =>
-    Alert.alert('Usunąć słowo?', `„${k.keyword}” nie będzie już podnosić ważności wiadomości.`, [
+    Alert.alert('Usunąć słowo?', `„${k.keyword}” nie będzie już podbijać priorytetu SMS-ów.`, [
       { text: 'Anuluj', style: 'cancel' },
       { text: 'Usuń', style: 'destructive', onPress: () => remove(k.id) },
     ]);
@@ -55,17 +57,37 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, f
 
   return (
     <View>
-      <Heading title="Słowa alarmowe">SMS z takim słowem staje się ważniejszy.</Heading>
+      <Heading title="Słowa alarmowe">
+        {empty ? null : 'SMS z takim słowem dostaje wyższy priorytet i głośniejsze powiadomienie.'}
+      </Heading>
 
       <Notice>{error}</Notice>
 
-      <Button
-        kind={footer ? 'secondary' : 'primary'}
-        icon="plus"
-        label="Dodaj słowo"
-        onPress={() => toggle(true)}
-        style={styles.add}
-      />
+      {empty ? (
+        <EmptyState
+          icon="message-square"
+          title="Jedno słowo i wiesz, że to pilne"
+          action="Dodaj słowo"
+          onAction={() => toggle({})}
+          examples={EXAMPLE_KEYWORDS.map((k) => ({
+            title: `„${k.keyword}”`,
+            level: k.level,
+            label: levelById[k.level].label,
+            onPress: () => toggle(k),
+          }))}
+          onHelp={onHelp}
+        >
+          Gdy ktoś z Twoich kontaktów napisze „pomocy” albo „pilne”, podbijemy priorytet SMS-a, żeby nie zginął wśród innych.
+        </EmptyState>
+      ) : (
+        <Button
+          kind={footer ? 'secondary' : 'primary'}
+          icon="plus"
+          label="Dodaj słowo"
+          onPress={() => toggle({})}
+          style={styles.add}
+        />
+      )}
 
       {empty ? null : (
         <List>
@@ -97,9 +119,9 @@ export default function KeywordsScreen({ keywords, onAdd, onDelete, onEditing, f
   );
 }
 
-function KeywordForm({ existing, onSubmit, onCancel }) {
-  const [word, setWord] = useState('');
-  const [level, setLevel] = useState('HIGHEST');
+function KeywordForm({ initial, existing, onSubmit, onCancel }) {
+  const [word, setWord] = useState(initial.keyword ?? '');
+  const [level, setLevel] = useState(initial.level ?? 'HIGHEST');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -132,7 +154,7 @@ function KeywordForm({ existing, onSubmit, onCancel }) {
         </View>
       ) : null}
 
-      <Choice label="Jak bardzo podnosi ważność?" options={LEVELS} value={level} onChange={setLevel} />
+      <Choice label="Jak mocno podbija priorytet?" options={LEVELS} value={level} onChange={setLevel} />
       <Button label="Zapisz" busy={busy} disabled={!word.trim()} onPress={submit} />
     </View>
   );

@@ -84,12 +84,14 @@ object CallbackNotifications {
     }
   }
 
+  const val CRITICAL_COLOR = 0xFFC62828.toInt()
+
   private val LABELS = mapOf("CRITICAL" to "Krytyczne", "HIGH" to "Wysokie", "MEDIUM" to "Średnie", "LOW" to "Niskie")
   private val DESCRIPTIONS = mapOf(
-    "CRITICAL" to "Osoby krytyczne i najważniejsze słowa.",
-    "HIGH" to "Ważne wiadomości i połączenia.",
-    "MEDIUM" to "Zwykłe wiadomości od ważnych osób.",
-    "LOW" to "Mniej ważne zdarzenia."
+    "CRITICAL" to "Najpilniejsze sprawy.",
+    "HIGH" to "Pilne wiadomości i połączenia.",
+    "MEDIUM" to "Zwykłe wiadomości od Twoich kontaktów.",
+    "LOW" to "Sprawy, które mogą poczekać."
   )
 
   /** Powiadomienie o nowym zdarzeniu MEDIUM/LOW (CRITICAL i HIGH idą jako przypomnienie – [showReminder]). */
@@ -136,6 +138,7 @@ object CallbackNotifications {
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setContentIntent(openApp(context))
       .setOnlyAlertOnce(!alert)
+      .apply { if (reminder.level == "CRITICAL") setColor(CRITICAL_COLOR) }
       .setOngoing(reminder.level == "CRITICAL")
       .addAction(0, "Zareagowałem", answer(context, reminder.id, "YES"))
       .apply {
@@ -149,7 +152,7 @@ object CallbackNotifications {
   fun showPreview(context: Context, level: String) {
     val builder = NotificationCompat.Builder(context, channelFor(context, level))
       .setSmallIcon(R.drawable.callback_notification_icon)
-      .setContentTitle("Tak brzmi poziom: ${LABELS[level] ?: level}")
+      .setContentTitle("Priorytet: ${levelLabel(level)}")
       .setContentText("Próbne powiadomienie CallBACK")
       .setTimeoutAfter(15_000)
       .setAutoCancel(true)

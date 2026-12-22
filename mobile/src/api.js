@@ -112,8 +112,7 @@ export const api = {
   sendPhoneCode: (phoneNumber) => send('/api/v1/auth/phone/code', { method: 'POST', body: { phoneNumber } }),
   verifyPhoneCode: (phoneNumber, code) =>
     send('/api/v1/auth/phone/verify', { method: 'POST', body: { phoneNumber, code } }),
-  register: (email, password, verificationToken) =>
-    signIn('/api/v1/auth/register', { email, password, verificationToken }),
+  register: (account) => signIn('/api/v1/auth/register', account),
 
   /**
    * Usuwa sesję i bufor niewysłanych zdarzeń z telefonu, potem unieważnia refresh token na serwerze;
@@ -132,7 +131,7 @@ export const api = {
   },
 
   me: () => authorized('/api/v1/users/me'),
-  updateMe: (phoneNumber) => authorized('/api/v1/users/me', { method: 'PUT', body: { phoneNumber } }),
+  updateMe: (profile) => authorized('/api/v1/users/me', { method: 'PUT', body: profile }),
 
   contacts: async () => {
     const page = await authorized('/api/v1/contacts?size=200&sort=name');

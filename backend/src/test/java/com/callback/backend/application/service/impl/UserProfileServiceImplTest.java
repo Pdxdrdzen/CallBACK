@@ -46,7 +46,7 @@ class UserProfileServiceImplTest {
         when(repository.findByEmail("a@b.pl")).thenReturn(Optional.of(user));
         when(repository.save(any(UserEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        UserProfileResponse profile = service.updateProfile("a@b.pl", new UpdateProfileRequest(" 600 100 200 "));
+        UserProfileResponse profile = service.updateProfile("a@b.pl", new UpdateProfileRequest(null, " 600 100 200 "));
 
         assertEquals("+48600100200", profile.phoneNumber());
     }

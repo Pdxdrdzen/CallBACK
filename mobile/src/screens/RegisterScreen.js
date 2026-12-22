@@ -16,6 +16,7 @@ export default function RegisterScreen({ onAuthenticated, onCancel }) {
   const [sent, setSent] = useState(null);
   const [code, setCode] = useState('');
   const [verificationToken, setVerificationToken] = useState(null);
+  const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [repeated, setRepeated] = useState('');
@@ -93,12 +94,12 @@ export default function RegisterScreen({ onAuthenticated, onCancel }) {
 
   const createAccount = () =>
     run(async () => {
-      await api.register(email.trim(), password, verificationToken);
+      await api.register({ firstName: firstName.trim(), email: email.trim(), password, verificationToken });
       await onAuthenticated(true);
     });
 
   const different = repeated.length > 0 && !password.startsWith(repeated);
-  const ready = email.trim() && isStrongPassword(password) && password === repeated;
+  const ready = firstName.trim() && email.trim() && isStrongPassword(password) && password === repeated;
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -154,11 +155,19 @@ export default function RegisterScreen({ onAuthenticated, onCancel }) {
 
         {step === 3 ? (
           <>
-            <Heading title="E-mail i hasło" onBack={back}>
+            <Heading title="Twoje dane" onBack={back}>
               Numer {formatPhone(sent.phone)} jest potwierdzony.
             </Heading>
             <Steps current={3} total={3} />
             <Notice>{error}</Notice>
+            <Field
+              label="Imię"
+              value={firstName}
+              onChangeText={edit(setFirstName)}
+              autoComplete="given-name"
+              maxLength={50}
+              error={fields.firstName}
+            />
             <Field
               label="E-mail"
               value={email}

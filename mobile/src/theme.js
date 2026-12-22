@@ -8,16 +8,18 @@ export const colors = {
   brand: '#4B2A9B',
   brandSoft: '#ECE6F8',
   onBrand: '#FFFFFF',
+  critical: '#C62828',
   gold: '#FFC23D',
   onGold: '#1C1629',
   ok: '#1E6B3C',
+  warning: '#8A5300',
   danger: '#B3261E',
   dangerSoft: '#FCE9E7',
 };
 
 const LEVEL_TONES = {
-  CRITICAL: { fill: colors.brand, border: colors.brand, text: colors.onBrand },
-  HIGHEST: { fill: colors.brand, border: colors.brand, text: colors.onBrand },
+  CRITICAL: { fill: colors.critical, border: colors.critical, text: colors.onBrand },
+  HIGHEST: { fill: colors.critical, border: colors.critical, text: colors.onBrand },
   HIGH: { fill: colors.gold, border: colors.gold, text: colors.onGold },
   MEDIUM: { fill: colors.brandSoft, border: colors.brandSoft, text: colors.text },
   LOW: { fill: colors.card, border: colors.control, text: colors.text },

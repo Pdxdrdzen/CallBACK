@@ -10,6 +10,7 @@ import com.callback.backend.common.exception.ConflictException;
 import com.callback.backend.common.exception.InvalidCredentialsException;
 import com.callback.backend.common.security.PasswordPolicy;
 import com.callback.backend.common.text.Emails;
+import com.callback.backend.common.text.Names;
 import com.callback.backend.infrastructure.persistence.entity.UserEntity;
 import com.callback.backend.infrastructure.persistence.repository.UserJpaRepository;
 
@@ -53,6 +54,7 @@ public class AuthServiceImpl implements AuthService {
 
         UserEntity user = UserEntity.builder()
                 .email(email)
+                .firstName(Names.normalize(request.firstName()))
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .phoneNumber(phoneVerificationService.consume(request.verificationToken()))
                 .role("STANDARD")
