@@ -13,9 +13,9 @@ else (nie)
   repeat while (Kod poprawny?) is (nie) not (tak)
   :Podanie imienia, e-maila\ni dwukrotnie hasła;
 endif
-:Nadanie uprawnień:\nSMS, rejestr połączeń,\nkontakty, powiadomienia;
 :Dodanie kontaktów\ni nadanie im ról\n(krytyczny ... brak);
 :Dodanie słów alarmowych\nz poziomem ważności;
+:Nadanie uprawnień:\nSMS, rejestr połączeń,\nkontakty, powiadomienia;
 if (Zmienić dźwięki\nlub wibracje?) then (tak)
   :Ustawienie dźwięku i wibracji\ndla poziomów;
   :Odsłuchanie powiadomienia próbnego;

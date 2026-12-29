@@ -13,6 +13,12 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.27. Otwarty ekran Start nie pokazywał nowego przypomnienia (2026-12-29)
+
+- **Objaw:** po nieodebranym połączeniu powiadomienie systemowe się pojawiało, ale otwarty ekran Start był bez zmian do ręcznego odświeżenia.
+- **Przyczyna:** lista przypomnień była pobierana tylko przy starcie aplikacji, powrocie do niej i przeciągnięciu w dół. Zdarzenie wysyła moduł natywny, więc część w JavaScripcie nie wiedziała, że na serwerze coś się zmieniło.
+- **Rozwiązanie:** aplikacja pobiera przypomnienia 3 s po zdarzeniu z telefonu oraz co 15 s, gdy jest na pierwszym planie. Drugi sposób obejmuje też odpowiedź udzieloną z powiadomienia i wolniejszą wysyłkę. Błąd tego odświeżania nie jest pokazywany, bo następna próba jest za chwilę.
+
 ### 1.26. Pusty ekran aplikacji: Metro słuchało tylko na IPv6 (2026-12-22, P1-16)
 
 - **Objaw:** telefon po USB pokazywał pusty ekran, a w logu był błąd `Couldn't connect to "ws://localhost:8081/…"`, choć Metro odpowiadało w przeglądarce.
@@ -202,6 +208,13 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.42. Słowa alarmowe bez wyrażeń regularnych (2026-12-29, P3-3)
+
+- **Stan:** tabela `emergency_keywords` miała od V1 kolumny `is_regex` i `is_active`, których kod nigdy nie czytał.
+- **Decyzja:** kolumny usunięte (V17). Słowa dopasowuje `KeywordMatcher` od początku wyrazu, a użytkownik aplikacji nie pisze wyrażeń regularnych. Znika też ryzyko ReDoS, czyli wzorca, który potrafi zająć procesor na długo.
+- **Wyłączanie słowa:** wystarcza usunięcie i ponowne dodanie, więc `is_active` nie jest potrzebne.
+- **API:** `POST` i `GET /api/v1/keywords` zamiast `/create` i `/get`; czynność określa metoda HTTP, a adres nazywa zasób.
 
 ### 2.41. Język aplikacji, puste ekrany i kolor krytyczny (2026-12-22, P1-19)
 

@@ -27,6 +27,7 @@ const TABS = [
 ];
 
 const SETTINGS_PAGES = ['notifications', 'setup', 'profile', 'help', 'events'];
+const REMINDERS_REFRESH_MS = 15000;
 
 export default function App() {
   return (
@@ -101,6 +102,14 @@ function Main() {
     }
   }, []);
 
+  const refreshReminders = useCallback(async () => {
+    try {
+      const list = await api.reminders();
+      setReminders(list.filter((x) => x.status === 'OPEN'));
+      setReachedAt(Date.now());
+    } catch {}
+  }, []);
+
   const refreshDevice = useCallback(async () => {
     try {
       setDevice(CallbackSensors.getStatus());
@@ -131,7 +140,10 @@ function Main() {
       setEvents((prev) => [event, ...prev].slice(0, 200));
       // Wysyłka trwa chwilę – stan odświeżany z opóźnieniem.
       clearTimeout(timer);
-      timer = setTimeout(() => setUpload(CallbackSensors.getUploadStatus()), 3000);
+      timer = setTimeout(() => {
+        setUpload(CallbackSensors.getUploadStatus());
+        if (hasSession()) refreshReminders();
+      }, 3000);
     });
     const appSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -147,6 +159,14 @@ function Main() {
       appSub.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (phase !== 'app' || !loaded) return undefined;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') refreshReminders();
+    }, REMINDERS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [phase, loaded, refreshReminders]);
 
   const scrollTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
   useEffect(scrollTop, [tab, phase, helpOpen]);

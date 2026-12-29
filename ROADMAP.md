@@ -2,7 +2,7 @@
 
 Żywy dokument stanu projektu. Claude aktualizuje go po każdej zmianie: przenosi wykonane zadania do sekcji 1 i dopisuje wpis do dziennika zmian (sekcja 5). Problemy, decyzje i ważny kod trafiają dodatkowo do [docs/NOTATKI-IMPLEMENTACYJNE.md](docs/NOTATKI-IMPLEMENTACYJNE.md). Założenia systemu opisuje [READAI.md](READAI.md). Jeśli zadanie jest z nim sprzeczne, wygrywa READAI.md.
 
-**Stan na:** 2026-12-22
+**Stan na:** 2026-12-29
 **Zasada pracy:** jedno zadanie = jeden branch od `main` (np. `callBACK-p0-4-sekret-jwt`), potem commit, push i PR.
 
 Priorytety:
@@ -65,6 +65,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Testy klasyfikacji (P1-1) | Dwie warstwy: `ClassificationMatrixTest` – sama logika punktów bez bazy i HTTP (progi na granicach 24/25, 49/50, 79/80; pełna macierz rola × poziom słowa, 22 przypadki; najsilniejsze słowo zamiast sumy; punkty ról z konfiguracji) i `ClassificationEdgeCasesTest` – całe API (zapis numeru w 6 formach, „pomoz” = „pomóż”, wykrzykniki i emoji, całe słowa „niepilne” ≠ „pilne”, połączenie bez treści, połączenie wychodzące, oddzielenie użytkowników). Razem z S1–S8 z `PriorityScenariosTest`: 47 nowych przypadków, cały backend 246 testów bez błędów | `ClassificationMatrixTest`, `ClassificationEdgeCasesTest` |
 | Dane dostępowe poza repozytorium (P2-6) | użytkownicy i hasła bazy i brokera w pliku `.env` (w `.gitignore`, wzór `.env.example`); czyta go `docker compose` (zwykłe `${DB_USER}`) i backend (`spring.config.import=optional:file:../.env[.properties]`); zadanie Gradle `flyway` ze zmiennych środowiskowych; porty kontenerów tylko na `127.0.0.1`; `show-sql=false`, logi Flyway na INFO | `docker-compose.yml`, `.env.example`, `application.properties` |
 | Diagramy UML (P3-6) | 7 diagramów projektu w PlantUML z obrazami PNG/SVG: przypadki użycia, cztery diagramy aktywności (pierwsze uruchomienie oraz obsługa pilnego zdarzenia osobno dla telefonu, serwera i użytkownika), ERD po migracjach V1–V14, architektura (wdrożenie), stany przypomnienia, sekwencja pilnej wiadomości; czarno-białe, bez cieni, do druku | `docs/diagramy/` |
+| Porządki przed oddaniem (P3-1, P3-3, P3-4, P3-7) | słowa alarmowe pod `POST/GET /api/v1/keywords`; bez testowego `HealthController`; migracja V17 usuwa nieużywane `is_regex` i `is_active`; otwarty ekran Start sam pobiera przypomnienia (3 s po zdarzeniu z telefonu i co 15 s); README z instrukcją całości; diagram 02 w kolejności z aplikacji | `KeywordController`, `V17__drop_unused_keyword_columns.sql`, `mobile/App.js`, `README.md` |
 | Repozytorium | aplikacja mobilna śledzona w głównym repo (bez zagnieżdżonego `.git`); build modułu natywnego w `.gitignore` | `mobile/` |
 
 ---
@@ -121,13 +122,13 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 
 | ID | Zadanie | Obszar |
 |---|---|---|
-| P3-1 | Ujednolicić REST: `POST/GET /api/v1/keywords` zamiast `/create` i `/get`; usunąć testowy `HealthController` | backend |
+| ~~P3-1~~ | ~~Ujednolicić REST: `POST/GET /api/v1/keywords` zamiast `/create` i `/get`; usunąć testowy `HealthController`~~ – zrobione 2026-12-29 | backend |
 | P3-2 | Ujednolicić limity i nazwy w DTO, encjach, bazie i `docs/API.md` (imię 150, telefon 30, pole `keyword`) | backend, docs |
-| P3-3 | Decyzja w sprawie `is_regex` i `is_active`: usunąć regex (i problem ReDoS) albo zaimplementować; przełączanie aktywności słowa | backend |
-| P3-4 | Usunąć zakomentowany kod i komentarze typu „tu była luka”; użyć albo usunąć `UserPrincipal` | backend |
+| ~~P3-3~~ | ~~Decyzja w sprawie `is_regex` i `is_active`: usunąć regex (i problem ReDoS) albo zaimplementować; przełączanie aktywności słowa~~ – zrobione 2026-12-29: kolumny usunięte (V17), notatki 2.42 | backend |
+| ~~P3-4~~ | ~~Usunąć zakomentowany kod i komentarze typu „tu była luka”; użyć albo usunąć `UserPrincipal`~~ – zrobione 2026-12-29; `UserPrincipal` jest używany przez filtr JWT | backend |
 | P3-5 | `.gitattributes` z jednolitymi końcami linii | repo |
 | ~~P3-6~~ | ~~Diagramy UML: C4 (kontenery), sekwencja przyjęcia zdarzenia, sekwencja przypomnień; aktualizacja ERD i przypadków użycia~~ – zrobione 2026-12-20 (sekcja 1, „Diagramy UML”); zamiast sekwencji technicznych – diagramy projektowe (decyzja w notatkach 2.38) | docs |
-| P3-7 | README: instrukcja uruchomienia całości (Docker, Gradle, Expo / APK), zmienne środowiskowe, linki do dokumentów | docs |
+| ~~P3-7~~ | ~~README: instrukcja uruchomienia całości (Docker, Gradle, Expo / APK), zmienne środowiskowe, linki do dokumentów~~ – zrobione 2026-12-29 | docs |
 | P3-8 | `TimeWindowStrategy` (np. godziny nocne) – opcjonalnie, jeśli zostanie czas | backend |
 | P3-9 | Usunąć `backend/HELP.md` (szablon ze Spring Initializr) | repo |
 
@@ -189,7 +190,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 | ~~7. Domknięcie uwierzytelniania~~ ✅ | ~~P1-8~~ (zrobione: V13), ~~P2-1~~ (zrobione), ~~P2-2~~ (zrobione), ~~P2-3~~ (zrobione), ~~P2-4~~ (zrobione: V14), ~~P2-5~~ (zrobione) | przed aplikacją mobilną, bo ona korzysta z refresh tokenów |
 | 8. Aplikacja mobilna | ~~P1-9~~ (zrobione), ~~P1-10~~ (zrobione), ~~P1-12~~ (zrobione), ~~P1-15~~ (zrobione), ~~P1-11~~ (zrobione), ~~P1-13~~ (zrobione), ~~P1-16~~ (zrobione) | P1-13 po P1-10 i P1-12 |
 | 9. Środowisko i testy systemowe | ~~P2-6~~ (zrobione), P2-8, P2-9, P2-10 | wyniki do rozdziału z testami |
-| 10. Dokumentacja i porządki | P3-1, P3-3 – P3-9 | |
+| 10. Dokumentacja i porządki | ~~P3-1~~, ~~P3-3~~, ~~P3-4~~, ~~P3-6~~, ~~P3-7~~ (zrobione), P3-5, P3-8, P3-9 | |
 
 ---
 
@@ -209,6 +210,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-29 | P3-1, P3-3, P3-4, P3-7 (branch `callBACK-p3-porzadki-i-odswiezanie`, od P1-19): porządki w API słów alarmowych i bazie (V17), odświeżanie otwartego ekranu Start, README od nowa, diagramy 02 i 04. Backend: 272 testy, 0 błędów. Migracje V2–V17 wykonane na PostgreSQL na istniejącej bazie `callback_db` (była na V1), dane zostały. Ekran Start sprawdzony na emulatorze z backendem i bazą w Dockerze: SMS od kontaktu krytycznego pokazał się sam po 15 s, a odpowiedź zapisana poza ekranem usunęła przypomnienie po 12 s. |
 | 2026-12-22 | P1-19 (branch `callBACK-p1-19-teksty-i-puste-ekrany`, od P1-17): nowe teksty w całej aplikacji i w kanałach powiadomień, powitanie po imieniu (`firstName` w rejestracji i profilu, V16), puste ekrany z przykładami, poziom krytyczny czerwony. Backend: 272 testy, 0 błędów. Sprawdzone na Redmi Note 7 (nowe APK): rejestracja z imieniem, puste ekrany, przykład kontaktu, pomoc, Start, Ustawienia, przypomnienie krytyczne. Nie sprawdzone: napis „Wszystko gotowe!” (na telefonie brakuje zgody na pracę w tle). Nie sprawdzone: V15 i V16 na PostgreSQL (Docker nie działa). |
 | 2026-12-22 | P1-17 (branch `callBACK-p1-17-rejestracja-z-kodem-sms`, od P1-16): rejestracja w trzech krokach (numer → kod SMS → e-mail i hasło), zasady hasła i powtórzenie hasła. Nowe `POST /auth/phone/code` i `/auth/phone/verify`; `/auth/register` przyjmuje `verificationToken` zamiast `phoneNumber`. Migracja V15. Backend: 271 testów, 0 błędów. Sprawdzone na Redmi Note 7 z bazą H2: zły numer, błędny i poprawny kod, słabe hasło, różne hasła, założenie konta. Nie sprawdzone: V15 na PostgreSQL (Docker nie działa, notatki 1.24) i prawdziwy SMS (brak dostawcy). Diagramy 02 i 04 uzupełnione. |
 | 2026-12-22 | P1-16 (branch `callBACK-p1-16-czytelny-wyglad`): nowy, jasny wygląd aplikacji po analizie czytelności (kontrast, rozmiary, źródła – notatki §2.39). Nowe `theme.js` i `ui.js`, ekrany `HomeScreen` (dawny Panel), `SettingsScreen` (z „Twój numer” i „Jak to działa”), `SetupScreen` (dawny `CheckSection`), `DevEventsScreen` (dawny „Telefon”, ukryty). Odświeżanie przeciągnięciem w dół, przypomnienia krytyczne zawsze na górze, bez sieci ekran Start nie pisze „Nikt nie czeka”. Plugin `withAccentColor` (kolor przycisków w oknach systemowych). Sprawdzone na emulatorze (Android 17, API 37) z backendem na H2: rejestracja z błędnym numerem, konfiguracja, przypomnienia i odpowiedzi, edycja i usuwanie, reguły dźwięku, wylogowanie, złe hasło, start bez sieci i powrót, tekst systemowy 150%. Nie sprawdzone: na Redmi Note 7 (telefon nie zezwolił na debugowanie USB). Backendu i kodu Kotlin nie zmieniano. |

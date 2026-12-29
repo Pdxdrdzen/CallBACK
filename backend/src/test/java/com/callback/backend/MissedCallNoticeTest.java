@@ -55,7 +55,7 @@ class MissedCallNoticeTest {
                 .andExpect(status().isCreated());
         perform(post("/api/v1/contacts"), token, "{\"name\":\"Rodzice\",\"phoneNumber\":\"%s\",\"priorityRole\":\"MEDIUM\"}".formatted(RODZICE))
                 .andExpect(status().isCreated());
-        perform(post("/api/v1/keywords/create"), token, "{\"keyword\":\"pomocy\",\"level\":\"HIGHEST\"}")
+        perform(post("/api/v1/keywords"), token, "{\"keyword\":\"pomocy\",\"level\":\"HIGHEST\"}")
                 .andExpect(status().isCreated());
     }
 

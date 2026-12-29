@@ -1,7 +1,5 @@
 # Dokumentacja API - CallBACK (Faza 1 i 2)
 
-> **Uwaga (2026-11-30):** dokument częściowo rozjeżdża się z kodem. W kodzie słowa kluczowe mają endpointy `/keywords/create` i `/keywords/get`, pole nazywa się `keyword`, nie ma roli `VIP`, a limity imienia i telefonu są inne. Ujednolicenie to zadania P3-1 i P3-2 w [ROADMAP.md](../ROADMAP.md). Role i wagi zmienią się też zgodnie z [READAI.md](../READAI.md) §7.
-
 Poniższa dokumentacja opisuje zaimplementowane dotychczas funkcjonalności backendu, wymagane formaty danych (payload) oraz przykładowe odpowiedzi serwera. Wszystkie zabezpieczone endpointy wymagają przekazania nagłówka autoryzacyjnego z tokenem JWT.
 
 ## 0. Autoryzacja i autentykacja (Faza 1)
@@ -58,7 +56,7 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 
 ### Dodawanie nowego kontaktu
 * **URL:** `POST /api/v1/contacts`
-* **Zasady walidacji:** Imię (max 150 znaków), telefon (wymagany, format z plusem lub bez, cyfry, spacje, myślniki, max 30 znaków), email (opcjonalny, musi być poprawny), rola (NONE, LOW, MEDIUM, HIGH, CRITICAL – od migracji V2, patrz READAI §7.2).
+* **Zasady walidacji:** Imię (max 30 znaków), telefon (wymagany, format z plusem lub bez, cyfry, spacje, myślniki, 7–15 znaków), email (opcjonalny, musi być poprawny), rola (NONE, LOW, MEDIUM, HIGH, CRITICAL – od migracji V2, patrz READAI §7.2).
 * **Przykładowy Request (Body -> raw -> JSON):**
 ```json
 {
@@ -149,41 +147,28 @@ Aby przetestować moduły biznesowe, musisz najpierw uzyskać token dostępu.
 
 ### Dodawanie słowa kluczowego
 * **URL:** `POST /api/v1/keywords`
-* **Zasady walidacji:** Słowo kluczowe jest wymagane, nie może być puste (max 50 znaków), system sam zapisuje je jako małe litery i ucina spacje. Waga musi być liczbą całkowitą z przedziału 1-5. Blokowane są duplikaty dla tego samego użytkownika.
+* **Zasady walidacji:** `keyword` jest wymagane (max 50 znaków, co najmniej jedna litera lub cyfra) i zapisywane małymi literami bez spacji na brzegach. `level` to `HIGHEST`, `HIGH` albo `MEDIUM` (punkty z READAI §7.2). Duplikat = 409; „pomóż” i „pomoz” to to samo słowo.
 * **Przykładowy Request (Body -> raw -> JSON):**
 ```json
 {
-  "word": "pilne",
-  "weight": 5
+  "keyword": "pilne",
+  "level": "HIGHEST"
 }
 ```
 * **Oczekiwany Response (201 Created):**
 ```json
 {
   "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "word": "pilne",
-  "weight": 5
+  "keyword": "pilne",
+  "level": "HIGHEST",
+  "points": 55
 }
 ```
 
 ### Pobieranie listy słów kluczowych
 * **URL:** `GET /api/v1/keywords`
-* **Opis:** Zwraca pełną listę wszystkich słów kluczowych powiązanych z zalogowanym użytkownikiem (w tym przypadku bez paginacji, ponieważ zakłada się relatywnie krótką listę).
-* **Oczekiwany Response (200 OK):**
-```json
-[
-  {
-    "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-    "word": "pilne",
-    "weight": 5
-  },
-  {
-    "id": "c2a2b3d4-e5f6-47a8-9b1c-2d3e4f5a6b7c",
-    "word": "wypadek",
-    "weight": 4
-  }
-]
-```
+* **Opis:** Zwraca wszystkie słowa zalogowanego użytkownika, bez stronicowania.
+* **Oczekiwany Response (200 OK):** lista obiektów jak w odpowiedzi na dodanie słowa.
 
 ### Usuwanie słowa kluczowego
 * **URL:** `DELETE /api/v1/keywords/{id}`

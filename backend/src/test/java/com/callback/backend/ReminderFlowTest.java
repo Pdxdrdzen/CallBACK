@@ -67,7 +67,7 @@ class ReminderFlowTest {
         contact("Rodzice", RODZICE, "MEDIUM");
         contact("Słabo znany", SLABO_ZNANY, "LOW");
         contact("Szef", SZEF, "HIGH");
-        perform(post("/api/v1/keywords/create"), token, "{\"keyword\":\"pomocy\",\"level\":\"HIGHEST\"}")
+        perform(post("/api/v1/keywords"), token, "{\"keyword\":\"pomocy\",\"level\":\"HIGHEST\"}")
                 .andExpect(status().isCreated());
     }
 

@@ -5,7 +5,7 @@ hide circle
 skinparam linetype ortho
 skinparam ClassFontStyle bold
 
-' Stan po migracjach V1–V16 (backend/src/main/resources/db/migration).
+' Stan po migracjach V1–V17 (backend/src/main/resources/db/migration).
 ' PK – klucz główny, FK – klucz obcy, U – wartość unikalna.
 
 entity "users\n(użytkownicy)" as users {
@@ -40,8 +40,6 @@ entity "emergency_keywords\n(słowa alarmowe)" as keywords {
   * user_id : UUID <<FK>>
   * keyword : VARCHAR(100)
   * weight : INT  (25 / 40 / 55)
-  * is_regex : BOOLEAN
-  * is_active : BOOLEAN
 }
 
 entity "notification_rules\n(ustawienia powiadomień)" as rules {

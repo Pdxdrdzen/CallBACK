@@ -12,7 +12,7 @@ krok 1: kontakty i ich role  ──►  krok 2: słowa alarmowe  ──►  Star
         │ istniejące konto ─────────────────────────────────────▲
 ```
 
-Po konfiguracji aplikacja ma cztery zakładki: **Start**, **Kontakty**, **Słowa**, **Ustawienia**. Każdy ekran odświeża się przeciągnięciem w dół.
+Po konfiguracji aplikacja ma cztery zakładki: **Start**, **Kontakty**, **Słowa**, **Ustawienia**. Każdy ekran odświeża się przeciągnięciem w dół, a przypomnienia na otwartym ekranie także same: 3 s po zdarzeniu i co 15 s.
 
 | Ekran | Plik | Co robi |
 |---|---|---|
@@ -43,7 +43,7 @@ Trzecia wersja (2026-12-22, P1-16). Cel: czytelność i prostota; uzasadnienie z
 
 ## Uruchomienie
 
-1. Backend na porcie 8080 (z `JWT_SECRET`, patrz README §1.5). Bez Dockera: `.\gradlew.bat bootTestRun` w `backend/` – baza H2 w pamięci, dane znikają po zatrzymaniu.
+1. Backend na porcie 8080 (z `JWT_SECRET`, patrz README, „Uruchomienie”). Bez Dockera: `.\gradlew.bat bootTestRun` w `backend/` – baza H2 w pamięci, dane znikają po zatrzymaniu.
 2. Telefon przez USB i przekierowanie portów:
    ```powershell
    adb reverse tcp:8080 tcp:8080
@@ -57,8 +57,5 @@ Trzecia wersja (2026-12-22, P1-16). Cel: czytelność i prostota; uzasadnienie z
 
 - SMS z kodem jest symulowany: kod widać tylko w logu backendu (linia „SMS (symulacja…)”), dopóki nie zostanie podłączony dostawca SMS-ów.
 - Zmiana numeru w Ustawienia → „Twoje dane” nie wymaga jeszcze kodu.
-- Brak odświeżania tokena: po 24 h trzeba zalogować się ponownie (P1-8).
 - Lista kontaktów pobiera jedną stronę do 200 pozycji.
-- Numer telefonu jest zapisywany tak, jak go wpisano; normalizacja do E.164 to P0-5.
-- Rozróżnienie 404 / 409 w błędach backendu – P1-7.
 - Brak trybu ciemnego (opcjonalny), brak testów komponentów.

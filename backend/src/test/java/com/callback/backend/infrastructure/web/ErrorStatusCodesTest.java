@@ -107,10 +107,10 @@ class ErrorStatusCodesTest {
 
     @Test
     void duplicateKeywordGives409AndMissingKeywordGives404() throws Exception {
-        mockMvc.perform(json(post("/api/v1/keywords/create"), token, "{\"keyword\":\"pomóż\",\"level\":\"HIGHEST\"}"))
+        mockMvc.perform(json(post("/api/v1/keywords"), token, "{\"keyword\":\"pomóż\",\"level\":\"HIGHEST\"}"))
                 .andExpect(status().is2xxSuccessful());
 
-        mockMvc.perform(json(post("/api/v1/keywords/create"), token, "{\"keyword\":\"POMOZ\",\"level\":\"HIGH\"}"))
+        mockMvc.perform(json(post("/api/v1/keywords"), token, "{\"keyword\":\"POMOZ\",\"level\":\"HIGH\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.fields.keyword").exists());
         mockMvc.perform(delete("/api/v1/keywords/" + UUID.randomUUID()).header("Authorization", token))

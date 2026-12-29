@@ -151,8 +151,8 @@ export const api = {
   reminders: () => authorized('/api/v1/reminders'),
   answerReminder: (id, answer) => authorized(`/api/v1/reminders/${id}/answer`, { method: 'POST', body: { answer } }),
 
-  keywords: () => authorized('/api/v1/keywords/get'),
+  keywords: () => authorized('/api/v1/keywords'),
   createKeyword: (keyword, level) =>
-    authorized('/api/v1/keywords/create', { method: 'POST', body: { keyword, level } }),
+    authorized('/api/v1/keywords', { method: 'POST', body: { keyword, level } }),
   deleteKeyword: (id) => authorized(`/api/v1/keywords/${id}`, { method: 'DELETE' }),
 };

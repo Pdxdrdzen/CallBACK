@@ -51,7 +51,7 @@ class ApiExceptionHandlerTest {
 
     @Test
     void unknownAddressGives404() throws Exception {
-        mockMvc.perform(post("/api/v1/keywords").header("Authorization", token)
+        mockMvc.perform(post("/api/v1/nie-ma-takiego-adresu").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Nie znaleziono zasobu"));

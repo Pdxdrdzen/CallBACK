@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface ContactJpaRepository extends JpaRepository<ContactEntity, UUID> { // <--- Tutaj była luka
+public interface ContactJpaRepository extends JpaRepository<ContactEntity, UUID> {
 
     boolean existsByUserIdAndPhoneNumber(UUID userId, String phoneNumber);
 
