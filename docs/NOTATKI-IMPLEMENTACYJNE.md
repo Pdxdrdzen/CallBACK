@@ -215,6 +215,25 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
 
+### 2.44. Testy integracyjne na PostgreSQL i RabbitMQ (2026-12-29, P2-8)
+
+- **Po co:** testy na H2 nie uruchamiają migracji ani brokera, więc nie wykryłyby błędu w SQL dla PostgreSQL (jak w §1.19) ani w konfiguracji kolejek.
+- **Narzędzie:** Testcontainers uruchamia na czas testów te same obrazy co `docker-compose.yml` i usuwa je po zakończeniu. Baza dewelopera nie jest używana.
+- **Konfiguracja:** testy czytają produkcyjne `application.properties`: migracje Flyway, `ddl-auto=validate`, ponowienia 1, 2 i 4 s. Zmienione są tylko dane dostępowe, włączenie odbiorców i limit prób.
+- **Podział:** `./gradlew test` (272 testy, H2, bez Dockera) i `./gradlew integrationTest` (9 przypadków). Zwykła praca nie wymaga więc Dockera.
+
+| Test | Co sprawdza | Wynik |
+|---|---|---|
+| Droga zdarzenia (3 poziomy) | zdarzenie z API trafia do bazy, kolejki i wysyłki z właściwym priorytetem; pilne tylko CRITICAL i HIGH | poniżej 1 s |
+| Awaria brokera | przy wyłączonym RabbitMQ API przyjmuje zdarzenie, a wpis czeka w Outbox; po powrocie brokera push wychodzi | nic nie ginie |
+| Chwilowy błąd pusha | druga próba się udaje, kolejka błędów pusta | 2 próby |
+| Stały błąd pusha | po 4 próbach wiadomość jest w `callback.queue.dlq` | ok. 7 s |
+| To samo zdarzenie 8 razy naraz | jeden wpis w bazie i jeden push (UNIQUE w PostgreSQL) | bez duplikatu |
+| Migracje | V1–V17 na pustej bazie oraz z kontem, kontaktem i słowem zapisanymi w V1 | dane zachowane |
+
+- **Jak wyłączany jest broker:** `rabbitmqctl stop_app` w kontenerze. Zatrzymanie całego kontenera zmieniłoby jego port i test nie mógłby się połączyć ponownie.
+- **Czego testy nie obejmują:** prawdziwego FCM (podmieniona bramka) i telefonu.
+
 ### 2.43. Backend w Dockerze (2026-12-29, P2-9)
 
 - **Po co:** serwer uruchamia się tak samo na każdym komputerze z Dockerem, bez instalowania Javy.

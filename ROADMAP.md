@@ -67,6 +67,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | Diagramy UML (P3-6) | 7 diagramów projektu w PlantUML z obrazami PNG/SVG: przypadki użycia, cztery diagramy aktywności (pierwsze uruchomienie oraz obsługa pilnego zdarzenia osobno dla telefonu, serwera i użytkownika), ERD po migracjach V1–V14, architektura (wdrożenie), stany przypomnienia, sekwencja pilnej wiadomości; czarno-białe, bez cieni, do druku | `docs/diagramy/` |
 | Porządki przed oddaniem (P3-1, P3-3, P3-4, P3-7) | słowa alarmowe pod `POST/GET /api/v1/keywords`; bez testowego `HealthController`; migracja V17 usuwa nieużywane `is_regex` i `is_active`; otwarty ekran Start sam pobiera przypomnienia (3 s po zdarzeniu z telefonu i co 15 s); README z instrukcją całości; diagram 02 w kolejności z aplikacji | `KeywordController`, `V17__drop_unused_keyword_columns.sql`, `mobile/App.js`, `README.md` |
 | Backend w Dockerze (P2-9) | obraz budowany dwuetapowo (JDK do budowania, samo JRE do działania), użytkownik bez uprawnień administratora; `docker compose up -d --build` uruchamia bazę, brokera i backend, w tej kolejności, po sprawdzeniu gotowości; publiczny tylko `/actuator/health/liveness`; port brokera na komputerze z `RABBITMQ_PORT` | `backend/Dockerfile`, `docker-compose.yml`, `SecurityConfig` |
+| Testy integracyjne (P2-8) | 9 przypadków na prawdziwym PostgreSQL 15 i RabbitMQ 3 (Testcontainers), z produkcyjną konfiguracją: droga zdarzenia API → baza → kolejka → push dla trzech poziomów, wyłączony broker, chwilowy i stały błąd pusha (ponowienie, DLQ), to samo zdarzenie wysłane 8 razy naraz, migracje od zera i z danymi z V1; osobne zadanie `integrationTest` | `integration/EventDeliveryIT`, `integration/MigrationIT`, `IntegrationTest`, `TestInfrastructure` |
 | Repozytorium | aplikacja mobilna śledzona w głównym repo (bez zagnieżdżonego `.git`); build modułu natywnego w `.gitignore` | `mobile/` |
 
 ---
@@ -115,7 +116,7 @@ Stan zweryfikowany przeglądem kodu z 29.11.2026. Backend nie ma jeszcze testów
 | ~~P2-5~~ | ~~Nagłówki bezpieczeństwa (HSTS, nosniff, X-Frame-Options), usunąć `permitAll` dla `/error`~~ – zrobione 2026-12-12 (sekcja 1, „Nagłówki bezpieczeństwa”) | backend |
 | ~~P2-6~~ | ~~Dane dostępowe do `.env` (poza repozytorium), porty bazy i brokera tylko na 127.0.0.1, `show-sql=false`, logi Flyway na INFO~~ – zrobione 2026-12-19 (sekcja 1, „Dane dostępowe poza repozytorium”) | infrastruktura |
 | ~~P2-7~~ | ~~Treść SMS-a nie trafia do logów (dziś log `FCM DRY-RUN` wypisuje treść)~~ – zrobione 2026-12-12 razem z P1-4 | backend |
-| P2-8 | Testy integracyjne na Testcontainers (PostgreSQL, RabbitMQ) zamiast H2; test „kontroler → baza → broker”, test wyłączenia brokera, test DLQ | backend |
+| ~~P2-8~~ | ~~Testy integracyjne na Testcontainers (PostgreSQL, RabbitMQ) zamiast H2; test „kontroler → baza → broker”, test wyłączenia brokera, test DLQ~~ – zrobione 2026-12-29 (sekcja 1, „Testy integracyjne”); szybkie testy zostają na H2 | backend |
 | ~~P2-9~~ | ~~`Dockerfile` backendu i usługa w `docker-compose.yml`~~ – zrobione 2026-12-29 (sekcja 1, „Backend w Dockerze”) | infrastruktura |
 | P2-10 | Testy wydajności w Docker Compose (przepustowość, czas od zdarzenia do pusha) | testy |
 
@@ -190,7 +191,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 | ~~6. Kolejki i push~~ ✅ | ~~P1-3~~ (zrobione), ~~P1-4~~ (zrobione), ~~P1-5~~ (zrobione: V11), ~~P1-6~~ (zrobione: V12), ~~P2-7~~ (zrobione) | prawdziwa wysyłka FCM do sprawdzenia z kluczem Firebase i telefonem |
 | ~~7. Domknięcie uwierzytelniania~~ ✅ | ~~P1-8~~ (zrobione: V13), ~~P2-1~~ (zrobione), ~~P2-2~~ (zrobione), ~~P2-3~~ (zrobione), ~~P2-4~~ (zrobione: V14), ~~P2-5~~ (zrobione) | przed aplikacją mobilną, bo ona korzysta z refresh tokenów |
 | 8. Aplikacja mobilna | ~~P1-9~~ (zrobione), ~~P1-10~~ (zrobione), ~~P1-12~~ (zrobione), ~~P1-15~~ (zrobione), ~~P1-11~~ (zrobione), ~~P1-13~~ (zrobione), ~~P1-16~~ (zrobione) | P1-13 po P1-10 i P1-12 |
-| 9. Środowisko i testy systemowe | ~~P2-6~~ (zrobione), P2-8, ~~P2-9~~ (zrobione), P2-10 | wyniki do rozdziału z testami |
+| 9. Środowisko i testy systemowe | ~~P2-6~~ (zrobione), ~~P2-8~~ (zrobione), ~~P2-9~~ (zrobione), P2-10 | wyniki do rozdziału z testami |
 | 10. Dokumentacja i porządki | ~~P3-1~~, ~~P3-3~~, ~~P3-4~~, ~~P3-6~~, ~~P3-7~~ (zrobione), P3-5, P3-8, P3-9 | |
 
 ---
@@ -211,6 +212,7 @@ Zmiany w etapach 2–4 wynikające ze wstawki:
 
 | Data | Zmiana |
 |---|---|
+| 2026-12-29 | P2-8 (branch `callBACK-p2-8-testy-integracyjne`, od P2-9): testy na PostgreSQL i RabbitMQ w kontenerach. 9 przypadków, 0 błędów, około minuty; testy na H2: 272, 0 błędów. Podmieniona jest tylko bramka FCM, więc prawdziwe FCM nadal nie jest sprawdzone. |
 | 2026-12-29 | P2-9 (branch `callBACK-p2-9-backend-w-dockerze`, od porządków P3): backend jako kontener, cały serwer jedną komendą. Sprawdzone: wszystkie trzy usługi w stanie „healthy”, migracje na `callback_db`, 401 dla adresów bez tokena, rejestracja, SMS z emulatora przeszedł przez API, bazę i kolejkę do konsumenta. Backend zajmuje ok. 350 MB pamięci. Push nadal w trybie symulacji. |
 | 2026-12-29 | P3-1, P3-3, P3-4, P3-7 (branch `callBACK-p3-porzadki-i-odswiezanie`, od P1-19): porządki w API słów alarmowych i bazie (V17), odświeżanie otwartego ekranu Start, README od nowa, diagramy 02 i 04. Backend: 272 testy, 0 błędów. Migracje V2–V17 wykonane na PostgreSQL na istniejącej bazie `callback_db` (była na V1), dane zostały. Ekran Start sprawdzony na emulatorze z backendem i bazą w Dockerze: SMS od kontaktu krytycznego pokazał się sam po 15 s, a odpowiedź zapisana poza ekranem usunęła przypomnienie po 12 s. |
 | 2026-12-22 | P1-19 (branch `callBACK-p1-19-teksty-i-puste-ekrany`, od P1-17): nowe teksty w całej aplikacji i w kanałach powiadomień, powitanie po imieniu (`firstName` w rejestracji i profilu, V16), puste ekrany z przykładami, poziom krytyczny czerwony. Backend: 272 testy, 0 błędów. Sprawdzone na Redmi Note 7 (nowe APK): rejestracja z imieniem, puste ekrany, przykład kontaktu, pomoc, Start, Ustawienia, przypomnienie krytyczne. Nie sprawdzone: napis „Wszystko gotowe!” (na telefonie brakuje zgody na pracę w tle). Nie sprawdzone: V15 i V16 na PostgreSQL (Docker nie działa). |

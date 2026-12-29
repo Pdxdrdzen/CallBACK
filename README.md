@@ -98,7 +98,10 @@ Gdy APK jest już zainstalowane, wystarczy `npx expo start`. Więcej, także o b
 ```bash
 cd backend
 ./gradlew test
+./gradlew integrationTest
 ```
+
+`test` działa bez Dockera (baza H2). `integrationTest` sam uruchamia na czas testów PostgreSQL i RabbitMQ w osobnych kontenerach, więc nie rusza Twojej bazy; trwa około minuty.
 
 ### 7. Typowe problemy
 
