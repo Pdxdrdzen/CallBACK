@@ -43,7 +43,7 @@ Trzecia wersja (2026-12-22, P1-16). Cel: czytelność i prostota; uzasadnienie z
 
 ## Uruchomienie
 
-1. Backend na porcie 8080 (z `JWT_SECRET`, patrz README, „Uruchomienie”). Bez Dockera: `.\gradlew.bat bootTestRun` w `backend/` – baza H2 w pamięci, dane znikają po zatrzymaniu.
+1. Backend na porcie 8080: `docker compose up -d --build` (README, „Uruchomienie”). Bez Dockera: `.\gradlew.bat bootTestRun` w `backend/` – baza H2 w pamięci, dane znikają po zatrzymaniu.
 2. Telefon przez USB i przekierowanie portów:
    ```powershell
    adb reverse tcp:8080 tcp:8080

@@ -36,37 +36,45 @@ cp .env.example .env
 |---|---|
 | `DB_USER`, `DB_PASSWORD` | baza `callback_db` |
 | `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | broker i jego panel |
+| `RABBITMQ_PORT` | port brokera na tym komputerze, domyślnie 5672 |
 | `JWT_SECRET` | podpisywanie tokenów, co najmniej 32 znaki; bez niego backend nie wystartuje |
 
 Plik `.env` czyta `docker compose` i backend. Baza i broker zapamiętują hasła przy pierwszym uruchomieniu, więc późniejsza zmiana w `.env` nie zmieni ich w istniejących wolumenach.
 
-### 3. Baza i broker
+### 3. Serwer w Dockerze
 
 ```bash
-docker compose up -d db rabbitmq
+docker compose up -d --build
 docker compose ps
 ```
 
+Ta komenda buduje i uruchamia cały serwer. Backend czeka, aż baza i broker będą gotowe, a potem Flyway sam wykonuje brakujące migracje.
+
 | Usługa | Adres |
 |---|---|
+| Backend | <http://localhost:8080> |
 | PostgreSQL | `127.0.0.1:5432`, baza `callback_db` |
-| RabbitMQ | `127.0.0.1:5672` |
+| RabbitMQ | `127.0.0.1:5672` (inny port: `RABBITMQ_PORT` w `.env`) |
 | Panel RabbitMQ | <http://localhost:15672> |
 
-Porty są otwarte tylko dla tego komputera.
+Porty są otwarte tylko dla tego komputera. Stan backendu sprawdza `GET /actuator/health/liveness`.
 
-### 4. Backend
+Kod SMS do rejestracji jest symulowany i widać go w logu:
 
 ```bash
+docker compose logs backend
+```
+
+### 4. Backend bez kontenera (praca nad kodem)
+
+```bash
+docker compose stop backend
+docker compose up -d db rabbitmq
 cd backend
 ./gradlew bootRun
 ```
 
-Backend działa na <http://localhost:8080>. Przy starcie Flyway sam wykonuje brakujące migracje z `backend/src/main/resources/db/migration`, a Hibernate tylko sprawdza zgodność tabel z encjami.
-
-Kod SMS do rejestracji jest symulowany: szukaj w logu backendu linii „SMS (symulacja”.
-
-Bez Dockera: `./gradlew bootTestRun` uruchamia backend z bazą H2 w pamięci. Dane znikają po zatrzymaniu, a wiadomości nie trafiają do brokera.
+Zatrzymanie kontenera zwalnia port 8080. Zupełnie bez Dockera: `./gradlew bootTestRun` uruchamia backend z bazą H2 w pamięci. Dane znikają po zatrzymaniu, a wiadomości nie trafiają do brokera.
 
 ### 5. Aplikacja mobilna
 
@@ -94,5 +102,5 @@ cd backend
 
 ### 7. Typowe problemy
 
-- **`ACCESS_REFUSED` z RabbitMQ, choć hasło jest dobre:** na Windowsie może działać osobna usługa „RabbitMQ”, która zajęła port 5672 przed kontenerem. Zatrzymaj ją i uruchom backend ponownie (notatki §1.17).
+- **`ACCESS_REFUSED` z RabbitMQ albo zajęty port 5672:** na Windowsie może działać osobna usługa „RabbitMQ”. Ustaw w `.env` inny port, np. `RABBITMQ_PORT=5674` (notatki §1.17 i §1.28).
 - **Backend nie startuje bez `JWT_SECRET`:** to celowe, domyślnego sekretu nie ma.

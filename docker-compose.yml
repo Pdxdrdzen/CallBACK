@@ -33,7 +33,7 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
-      - "127.0.0.1:5672:5672"   # protokół AMQP (backend)
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"   # protokół AMQP (backend)
       - "127.0.0.1:15672:15672" # panel administracyjny w przeglądarce
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
@@ -49,6 +49,38 @@ services:
       resources:
         limits:
           memory: 512M
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: callback-backend
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/callback_db
+      SPRING_RABBITMQ_HOST: rabbitmq
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - callback-net
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health/liveness"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     restart: unless-stopped
 
 volumes:

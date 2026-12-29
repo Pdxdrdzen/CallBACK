@@ -13,6 +13,12 @@ Format wpisu: *Kontekst → Problem → Rozwiązanie → Do pracy* (sugerowany r
 
 ## 1. Problemy i rozwiązania
 
+### 1.28. Kontener RabbitMQ nie startował: port 5672 zajęty (2026-12-29, P2-9)
+
+- **Objaw:** `docker compose up` kończyło się błędem „ports are not available … 127.0.0.1:5672”.
+- **Przyczyna:** ta sama usługa Windows „RabbitMQ” co w §1.17, która startuje razem z systemem. Wcześniej port był otwarty na wszystkich adresach i oba programy działały obok siebie, a backend trafiał do niewłaściwego.
+- **Rozwiązanie:** port po stronie komputera jest ustawiany zmienną `RABBITMQ_PORT` (domyślnie 5672), czytaną przez `docker-compose.yml` i `application.properties`. Backend w kontenerze łączy się wewnętrzną siecią Dockera (`rabbitmq:5672`), więc kolizja go nie dotyczy.
+
 ### 1.27. Otwarty ekran Start nie pokazywał nowego przypomnienia (2026-12-29)
 
 - **Objaw:** po nieodebranym połączeniu powiadomienie systemowe się pojawiało, ale otwarty ekran Start był bez zmian do ręcznego odświeżenia.
@@ -208,6 +214,16 @@ Przy okazji znów wrócił problem z §1.21: Metro nie zauważył ani nowego pli
 - „pomoz” pasuje do „pomóż”. Tekst w stresie i na starszych telefonach często jest pisany bez ogonków; fałszywy alarm jest tańszy niż przeoczony.
 - Pułapka implementacyjna: normalizacja Unicode NFD nie rozkłada litery „ł” – trzeba ją zamienić osobno.
 - **Implementacja (2026-12-12, P0-8):** `KeywordMatcher` – szczegóły w §2.15.
+
+### 2.43. Backend w Dockerze (2026-12-29, P2-9)
+
+- **Po co:** serwer uruchamia się tak samo na każdym komputerze z Dockerem, bez instalowania Javy.
+- **Budowanie w dwóch etapach:** pierwszy obraz ma JDK i kompiluje projekt, a do drugiego trafia samo JRE i gotowy plik JAR. Zależności są pobierane przed skopiowaniem kodu, więc zmiana w kodzie nie pobiera ich od nowa.
+- **Bezpieczeństwo:** proces działa jako zwykły użytkownik `callback`. Hasła i sekret JWT dochodzą dopiero przy uruchomieniu, ze zmiennych środowiskowych. `.dockerignore` nie wpuszcza do obrazu `.env` ani klucza Firebase.
+- **Kolejność startu:** `depends_on` z warunkiem `service_healthy`, czyli backend rusza, gdy baza i broker odpowiadają, a nie gdy tylko się włączyły.
+- **Sprawdzanie stanu:** Spring Boot Actuator, publicznie tylko `/actuator/health/liveness`. Liveness celowo nie zależy od brokera: przy jego awarii backend dalej przyjmuje zdarzenia do Outbox, więc nie jest zepsuty.
+- **Pamięć:** limit kontenera 768 MB, Java używa najwyżej 75% na stertę.
+- **Ograniczenie:** prawdziwa wysyłka FCM wymagałaby przekazania klucza Firebase do kontenera; dziś backend czyta go tylko z zasobów aplikacji.
 
 ### 2.42. Słowa alarmowe bez wyrażeń regularnych (2026-12-29, P3-3)
 

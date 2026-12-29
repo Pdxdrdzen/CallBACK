@@ -68,6 +68,8 @@ public class SecurityConfig {
                 }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        // P2-9: sam stan aplikacji (UP/DOWN) dla healthchecka Dockera, bez szczegółów.
+                        .requestMatchers("/actuator/health/liveness").permitAll()
                         // P2-5: tylko wewnętrzne przekierowanie serwera na stronę błędu, a nie publiczny
                         // adres /error (wcześniej permitAll dla każdego żądania na /error).
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

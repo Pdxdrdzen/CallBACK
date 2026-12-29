@@ -1,0 +1,10 @@
+.gradle
+build
+bin
+out
+.idea
+.vscode
+HELP.md
+.env
+src/test
+**/firebase-service-account*.json
